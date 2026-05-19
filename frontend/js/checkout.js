@@ -4,6 +4,8 @@ class CheckoutManager {
         this.token                 = localStorage.getItem('cloudbakes_token');
         this.selectedPaymentMethod = 'COD';
         this.finalTotal            = 0;
+        this.promoCode             = '';
+        this.promoDiscount         = 0;
         this.initCheckout();
     }
 
@@ -58,6 +60,9 @@ class CheckoutManager {
 
         document.getElementById('place-order-btn')
             ?.addEventListener('click', () => this.placeOrder());
+
+        document.getElementById('apply-promo-btn')
+            ?.addEventListener('click', () => this.applyPromoCode());
     }
 
     loadOrderSummary() {
@@ -172,13 +177,85 @@ class CheckoutManager {
 
         const deliveryFee = 100;
         const tax         = subtotal * 0.13;
-        const total       = subtotal + deliveryFee + tax;
-        this.finalTotal   = Math.round(total);
+        let   total       = subtotal + deliveryFee + tax;
+
+        // Apply promo discount
+        let discountAmount = 0;
+        if (this.promoDiscount > 0) {
+            discountAmount = Math.round(total * (this.promoDiscount / 100));
+            total -= discountAmount;
+        }
+
+        this.finalTotal = Math.round(total);
 
         document.getElementById('checkout-subtotal').textContent = `NPR ${Math.round(subtotal)}`;
         document.getElementById('checkout-delivery').textContent = `NPR ${deliveryFee}`;
         document.getElementById('checkout-tax').textContent      = `NPR ${Math.round(tax)}`;
         document.getElementById('checkout-total').textContent    = `NPR ${this.finalTotal}`;
+
+        // Update discount row visibility
+        const discountRow = document.getElementById('discount-row');
+        if (discountRow) {
+            if (this.promoDiscount > 0) {
+                discountRow.style.display = 'flex';
+                document.getElementById('discount-percent').textContent  = this.promoDiscount;
+                document.getElementById('checkout-discount').textContent = `- NPR ${discountAmount}`;
+            } else {
+                discountRow.style.display = 'none';
+            }
+        }
+    }
+
+    async applyPromoCode() {
+        const input   = document.getElementById('promo-input');
+        const msgEl   = document.getElementById('promo-message');
+        const code    = input?.value?.trim();
+
+        if (!code) {
+            this.showPromoMessage('Please enter a promo code', 'error');
+            return;
+        }
+
+        const subtotal = this.cart.reduce((t, item) =>
+            t + (this.parsePrice(item.price) * item.quantity), 0);
+
+        try {
+            const res  = await fetch(`http://localhost:5000/api/promos/validate/${encodeURIComponent(code)}?cartTotal=${subtotal}`);
+            const data = await res.json();
+
+            if (data.valid) {
+                this.promoCode     = data.code;
+                this.promoDiscount = data.discountPercentage;
+                this.calculateTotals();
+                this.showPromoMessage(data.message, 'success');
+                this.showToast(`Promo applied! ${data.discountPercentage}% off`);
+
+                // Disable input after successful apply
+                if (input) input.disabled = true;
+                const applyBtn = document.getElementById('apply-promo-btn');
+                if (applyBtn) {
+                    applyBtn.textContent = 'Applied ✓';
+                    applyBtn.disabled = true;
+                    applyBtn.style.background = '#2ecc71';
+                }
+            } else {
+                this.promoCode     = '';
+                this.promoDiscount = 0;
+                this.calculateTotals();
+                this.showPromoMessage(data.message, 'error');
+            }
+        } catch (err) {
+            console.error('Promo validation error:', err);
+            this.showPromoMessage('Could not validate promo code', 'error');
+        }
+    }
+
+    showPromoMessage(text, type) {
+        const el = document.getElementById('promo-message');
+        if (!el) return;
+        el.textContent = text;
+        el.style.display = 'block';
+        el.style.color = type === 'success' ? '#2ecc71' : '#e74c3c';
     }
 
     async placeOrder() {
@@ -229,7 +306,9 @@ class CheckoutManager {
                 country:    'Nepal'
             },
             paymentMethod: this.selectedPaymentMethod,
-            totalPrice:    this.finalTotal
+            totalPrice:    this.finalTotal,
+            promoCode:     this.promoCode  || '',
+            discount:      this.promoDiscount || 0
         };
 
         try {
@@ -246,6 +325,11 @@ class CheckoutManager {
             if (!res.ok) throw new Error(data.message || 'Order failed. Please try again.');
 
             this.clearCart();
+
+            // Khalti: open payment page in new tab (order is already saved with paymentMethod: 'Khalti')
+            if (this.selectedPaymentMethod === 'Khalti') {
+                window.open('https://khalti.com/', '_blank');
+            }
 
             try {
                 const profileRes = await fetch('http://localhost:5000/api/auth/profile', {

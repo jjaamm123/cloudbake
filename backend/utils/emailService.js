@@ -341,10 +341,101 @@ const sendCustomOrderEmail = async ({ to, name, orderId, occasion, tiers, base, 
     console.log(`✅ Custom order email sent to ${to}`);
 };
 
+const sendEnquiryReply = async ({ to, name, originalMessage, replyMessage }) => {
+    const transporter = createTransporter();
+
+    const html = emailWrapper(`
+      <h2 style="margin:0 0 6px; color:#333; font-size:22px;">
+        📨 Reply to Your Enquiry
+      </h2>
+      <p style="color:#888; margin:0 0 20px; font-size:15px;">
+        Hi <strong style="color:#333;">${name}</strong>, our team has responded
+        to your message.
+      </p>
+
+      <div style="background:#f9f9f9; border-radius:12px; padding:20px 24px; margin:0 0 16px;">
+        <p style="margin:0 0 6px; font-size:13px; color:#aaa; text-transform:uppercase;
+                  letter-spacing:0.5px;">Your original message</p>
+        <p style="margin:0; font-size:14px; color:#666; line-height:1.7;">${originalMessage}</p>
+      </div>
+
+      <div style="background:#f0fff4; border-left:4px solid #2ecc71; border-radius:8px;
+                  padding:16px 20px; margin-bottom:20px;">
+        <p style="margin:0 0 6px; font-size:13px; color:#aaa; text-transform:uppercase;
+                  letter-spacing:0.5px;">Our Reply</p>
+        <p style="margin:0; font-size:15px; color:#333; line-height:1.7;">${replyMessage}</p>
+      </div>
+
+      <p style="color:#888; font-size:14px; line-height:1.6; margin:0;">
+        Need more help? Simply reply to this email or visit our
+        <a href="${process.env.FRONTEND_URL || 'http://localhost:5500'}/contact.html"
+           style="color:#ff85a2;">Contact Page</a>.
+      </p>
+    `);
+
+    await transporter.sendMail({
+        from:    `"CloudBake Support" <${process.env.EMAIL_USER}>`,
+        to,
+        subject: `📨 Reply to Your Enquiry | CloudBake`,
+        html
+    });
+
+    console.log(`✅ Enquiry reply email sent to ${to}`);
+};
+
+const sendPromoBlast = async ({ to, promoCode, discountPercentage, expirationDate }) => {
+    const transporter = createTransporter();
+    const expiry = new Date(expirationDate).toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+
+    const html = emailWrapper(`
+      <h2 style="margin:0 0 6px; color:#333; font-size:22px;">
+        🎉 Exclusive Offer Just For You!
+      </h2>
+      <p style="color:#888; margin:0 0 24px; font-size:15px;">
+        We've got a sweet deal waiting for you at CloudBake.
+      </p>
+
+      <div style="background:linear-gradient(135deg,#fff0f7,#fdf2ff);
+                  border-radius:12px; padding:24px; text-align:center; margin:0 0 24px;
+                  border:2px dashed #ff85a2;">
+        <p style="margin:0 0 6px; color:#888; font-size:13px; text-transform:uppercase;
+                  letter-spacing:1px;">Use Code</p>
+        <h2 style="margin:0 0 8px; color:#ff85a2; font-size:32px; letter-spacing:3px;">
+          ${promoCode}
+        </h2>
+        <p style="margin:0; color:#333; font-size:18px; font-weight:700;">
+          ${discountPercentage}% OFF your next order!
+        </p>
+        <p style="margin:8px 0 0; color:#999; font-size:13px;">
+          Valid until ${expiry}
+        </p>
+      </div>
+
+      ${emailButton('Shop Now', `${process.env.FRONTEND_URL || 'http://localhost:5500'}/menu.html`)}
+
+      <p style="color:#bbb; font-size:12px; text-align:center; margin:16px 0 0;">
+        You're receiving this because you're a valued CloudBake member.
+      </p>
+    `);
+
+    await transporter.sendMail({
+        from:    `"CloudBake 🍰" <${process.env.EMAIL_USER}>`,
+        to,
+        subject: `🎉 ${discountPercentage}% OFF — Use Code ${promoCode} | CloudBake`,
+        html
+    });
+
+    console.log(`✅ Promo blast email sent to ${to}`);
+};
+
 module.exports = {
     sendOrderConfirmationEmail,
     sendWelcomeEmail,
     sendLoginNotificationEmail,
     sendContactFormEmail,
-    sendCustomOrderEmail
+    sendCustomOrderEmail,
+    sendEnquiryReply,
+    sendPromoBlast
 };

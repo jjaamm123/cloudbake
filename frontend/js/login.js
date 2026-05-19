@@ -158,7 +158,8 @@ loginForm.addEventListener('submit', async function (e) {
             },
             body: JSON.stringify({
                 email: email,
-                password: password
+                password: password,
+                rememberMe: rememberMe
             })
         });
 
@@ -286,38 +287,3 @@ async function autoValidateToken(token) {
     }
 }
 
-
-if (response.ok && data.token) {
-    // Save token to localStorage
-    localStorage.setItem('cloudbakes_token', data.token);
-    localStorage.setItem('cloudbakes_user', JSON.stringify({
-        _id: data._id,
-        name: data.name,
-        email: data.email,
-        role: data.role,
-        points: data.points || 100, 
-        tier: data.tier || 'bronze'   
-    }));
-
-    // Update navbar
-    if (window.Auth && typeof Auth.updateNavbar === 'function') {
-        Auth.updateNavbar();
-    }
-
-    if (rememberMe) {
-        localStorage.setItem('rememberedEmail', email);
-    }
-
-    // Show success modal WITH POINTS
-    userNameSpan.textContent = data.name;
-    document.querySelector('.points').textContent = data.points || 100; 
-
-    loginModal.style.display = 'flex';
-
-    showToast('Login successful! Redirecting...');
-
-    // Redirect after 3 seconds
-    setTimeout(() => {
-        window.location.href = 'index.html';
-    }, 3000);
-}

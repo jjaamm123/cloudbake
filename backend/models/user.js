@@ -7,8 +7,18 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: true },
     role: { type: String, default: 'customer' },
     points: { type: Number, default: 0 },
-    tier: { type: String, default: 'bronze' },
-    createdAt: { type: Date, default: Date.now }
+    tier: { type: String, default: 'Bronze', enum: ['Bronze', 'Silver', 'Gold', 'Platinum', 'bronze', 'silver', 'gold', 'platinum'] },
+    createdAt: { type: Date, default: Date.now },
+    type: { type: String, default: 'customer', enum: ['customer', 'wholesale', 'admin'] },
+    isApprovedWholesale: { type: Boolean, default: false },
+
+    businessName: { type: String },
+    businessType: { type: String },
+    businessPhone: { type: String },
+    taxId: { type: String },
+    monthlyVolume: { type: String },
+    requirements: { type: String },
+    subscription: { type: String }
 });
 
 userSchema.pre('save', async function() {
@@ -25,4 +35,4 @@ userSchema.methods.matchPassword = async function(enteredPassword) {
     return await bcrypt.compare(enteredPassword, this.password);
 };
 
-module.exports = mongoose.model('User', userSchema);
+module.exports = mongoose.models.User || mongoose.model('User', userSchema);

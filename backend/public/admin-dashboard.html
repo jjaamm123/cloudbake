@@ -3,250 +3,668 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CloudBake Admin Dashboard</title>
+    <title>CloudBake | Kitchen Portal</title>
     <style>
-        body { font-family: Arial, sans-serif; background-color: #f4f4f9; margin: 0; padding: 20px; }
-        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        h1, h2 { color: #333; }
-        .grid { display: flex; gap: 20px; }
-        .column { flex: 1; }
-        .card { background: #fff; border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 5px; }
-        
-        input, textarea, button { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        
-        /* Button Styling */
-        button { background-color: #ff8c42; color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 4px; }
-        button:hover { background-color: #e07a38; }
-        
-        .btn-group { display: flex; gap: 10px; }
-        .btn-group button { margin-bottom: 0; }
-        
-        .delete-btn { background-color: #e74c3c; }
-        .delete-btn:hover { background-color: #c0392b; }
-        
-        .edit-btn { background-color: #3498db; }
-        .edit-btn:hover { background-color: #2980b9; }
-        
-        .cancel-btn { background-color: #95a5a6; display: none; }
-        .cancel-btn:hover { background-color: #7f8c8d; }
-
-        .view-btn { background-color: #2ecc71; margin-top: 10px;}
-        .view-btn:hover { background-color: #27ae60; }
-
-        /* Message Details container */
-        .msg-details { display: none; margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc; background-color: #fcfcfc; padding: 10px; border-radius: 4px;}
+        :root { --primary: #ff8c42; --dark: #2c3e50; --bg: #f4f7f6; --white: #ffffff; --text: #333; }
+        body { font-family: 'Inter', -apple-system, sans-serif; margin: 0; display: flex; background: var(--bg); color: var(--text); height: 100vh; }
+        .sidebar { width: 250px; background: var(--dark); color: var(--white); display: flex; flex-direction: column; padding-top: 20px; }
+        .sidebar h2 { text-align: center; margin-bottom: 30px; letter-spacing: 1px; color: var(--primary); }
+        .sidebar button { background: none; border: none; color: var(--white); padding: 15px 25px; text-align: left; font-size: 16px; cursor: pointer; transition: 0.3s; width: 100%; border-left: 4px solid transparent; }
+        .sidebar button:hover, .sidebar button.active { background: #34495e; border-left: 4px solid var(--primary); }
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { background: var(--white); padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card h3 { margin-top: 0; color: var(--dark); border-bottom: 2px solid var(--bg); padding-bottom: 10px; }
+        label { display: block; font-weight: bold; margin: 10px 0 5px; font-size: 14px; }
+        input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .btn { background: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 15px; width: 100%; transition: 0.2s; }
+        .btn:hover { background: #e07a38; }
+        .btn-small { width: auto; margin-top: 5px; margin-right: 5px; padding: 6px 12px; font-size: 13px; }
+        .btn-success { background: #2ecc71; } .btn-success:hover { background: #27ae60; }
+        .btn-danger { background: #e74c3c; } .btn-danger:hover { background: #c0392b; }
+        .btn-info { background: #3498db; } .btn-info:hover { background: #2980b9; }
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; display: inline-block; }
+        .badge.pending { background: #f1c40f; color: #333; }
+        .badge.special { background: #9b59b6; }
+        .badge.bronze { background: #cd7f32; } .badge.silver { background: #aaa; } .badge.gold { background: #f1c40f; color:#333; } .badge.platinum { background: #7b68ee; }
+        .badge.active { background: #2ecc71; } .badge.inactive { background: #e74c3c; }
+        .badge.Processing { background: #f39c12; color:#333; } .badge.Confirmed { background: #3498db; }
+        .badge.Delivered { background: #2ecc71; } .badge.Cancelled { background: #e74c3c; }
+        .badge.pending-review { background: #f39c12; color: #333; }
+        .badge.contacted { background: #3498db; }
+        .badge.baking { background: #e67e22; }
+        .badge.completed { background: #2ecc71; }
+        .badge.rejected { background: #e74c3c; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background: #f8f9fa; font-weight: 600; color: #555; }
+        .reply-area { margin-top: 10px; } .reply-area textarea { margin-bottom: 8px; }
+        .blast-section { background: #fffbf0; border: 1px solid #ffe0a6; border-radius: 8px; padding: 20px; margin-top: 20px; }
+        .blast-section h4 { margin-top: 0; color: var(--primary); }
     </style>
 </head>
 <body>
-
-<div class="container">
-    <h1> CloudBake Admin</h1>
-    
-    <div class="grid">
-        <!-- Add / Edit Menu Item Form -->
-        <div class="column">
-            <h2 id="formTitle">Add Menu Item</h2>
-            <div class="card">
-                <form id="menuForm">
-                    <!-- Hidden input to store ID when editing -->
-                    <input type="hidden" id="editItemId">
-                    
-                    <label>Item Name</label>
-                    <input type="text" id="itemName" required placeholder="e.g., Chocolate Croissant">
-                    
-                    <label>Price ($)</label>
-                    <input type="number" id="itemPrice" required placeholder="e.g., 4.50" step="0.01">
-                    
-                    <label>Description</label>
-                    <textarea id="itemDesc" required placeholder="Describe the pastry..."></textarea>
-                    
-                    <div class="btn-group">
-                        <button type="submit" id="submitBtn">Save to Database</button>
-                        <button type="button" id="cancelBtn" class="cancel-btn" onclick="resetForm()">Cancel</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- View Existing Menu Items -->
-        <div class="column">
-            <h2>Current Menu</h2>
-            <div id="menuList">
-                <p>Loading menu...</p>
-            </div>
-        </div>
+    <div class="sidebar">
+        <h2>CloudBake</h2>
+        <button class="tab-btn active" onclick="openTab('dashboard')"><i class="fas fa-clipboard-list" style="margin-right:8px;"></i>Live Orders</button>
+        <button class="tab-btn" onclick="openTab('menu')"><i class="fas fa-utensils" style="margin-right:8px;"></i>Menu & Stock</button>
+        <button class="tab-btn" onclick="openTab('promos')"><i class="fas fa-tag" style="margin-right:8px;"></i>Promotions</button>
+        <button class="tab-btn" onclick="openTab('users')"><i class="fas fa-users" style="margin-right:8px;"></i>Users</button>
+        <button class="tab-btn" onclick="openTab('wholesale')"><i class="fas fa-store" style="margin-right:8px;"></i>Wholesale <span id="wholesaleCount" class="badge pending" style="margin-left:10px;">0</span></button>
+        <button class="tab-btn" onclick="openTab('gallery')"><i class="fas fa-images" style="margin-right:8px;"></i>Gallery</button>
+        <button class="tab-btn" onclick="openTab('messages')"><i class="fas fa-envelope" style="margin-right:8px;"></i>Enquiries</button>
+        <button class="tab-btn" onclick="openTab('customOrders')"><i class="fas fa-birthday-cake" style="margin-right:8px;"></i>Custom Requests</button>
     </div>
 
-    <hr>
+    <div class="main-content">
 
-    <!-- View Contact Queries -->
-    <h2>Customer Messages</h2>
-    <div id="messageList" class="grid" style="flex-wrap: wrap;">
-         <p>Loading messages...</p>
-    </div>
-</div>
+        <!-- LIVE ORDERS TAB -->
+        <div id="dashboard" class="tab-content active">
+            <h2>Live Kitchen Queue</h2>
+            <div id="ordersList"><p>Loading orders...</p></div>
+        </div>
 
-<script>
-    const API_URL = 'http://localhost:5000/api/admin';
-    const PUBLIC_API_URL = 'http://localhost:5000/api/products'; // Assuming this is your public route
-
-    // --- 1. FETCH AND DISPLAY MENU ---
-    async function loadMenu() {
-        try {
-            const response = await fetch(PUBLIC_API_URL); 
-            const items = await response.json();
-            
-            const menuDiv = document.getElementById('menuList');
-            menuDiv.innerHTML = '';
-
-            items.forEach(item => {
-                // We pass the item data into the edit function
-                menuDiv.innerHTML += `
-                    <div class="card">
-                        <h3 style="margin-top:0;">${item.name} - $${item.price}</h3>
-                        <p style="color: #666;">${item.description}</p>
-                        <div class="btn-group">
-                            <button class="edit-btn" onclick="startEdit('${item._id}', '${item.name.replace(/'/g, "\\'")}', '${item.price}', '${item.description.replace(/'/g, "\\'")}')">Edit</button>
-                            <button class="delete-btn" onclick="deleteMenuItem('${item._id}')">Delete</button>
+        <!-- MENU TAB -->
+        <div id="menu" class="tab-content">
+            <h2>Inventory & Menu Management</h2>
+            <div class="grid-2">
+                <div class="card">
+                    <h3 id="formTitle">Add New Item</h3>
+                    <form id="menuForm">
+                        <input type="hidden" id="editItemId">
+                        <label>Item Name</label><input type="text" id="itemName" required>
+                        <div class="grid-2" style="gap:10px;margin-top:0;">
+                            <div><label>Price (NPR)</label><input type="number" id="itemPrice" required step="1"></div>
+                            <div><label>Stock</label><input type="number" id="itemStock" required value="10"></div>
                         </div>
+                        <label>Description</label><textarea id="itemDesc" required rows="3"></textarea>
+                        <label>Image</label><input type="file" id="itemImage" accept="image/*">
+                        <button type="submit" class="btn" id="submitBtn">Save Item</button>
+                    </form>
+                </div>
+                <div class="card" style="max-height:600px;overflow-y:auto;">
+                    <h3>Current Stock</h3>
+                    <div id="menuList"><p>Loading database...</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROMOTIONS TAB -->
+        <div id="promos" class="tab-content">
+            <h2>Promotion Management</h2>
+            <div class="grid-2">
+                <div class="card">
+                    <h3>Create New Promo</h3>
+                    <form id="promoForm">
+                        <label>Promo Code</label>
+                        <input type="text" id="promoCode" required placeholder="e.g. SWEET20" style="text-transform:uppercase;">
+                        <label>Discount (%)</label>
+                        <input type="number" id="promoDiscount" required min="1" max="100" placeholder="20">
+                        <label>Minimum Spend (NPR)</label>
+                        <input type="number" id="promoMinSpend" value="0" min="0">
+                        <label>Expiration Date</label>
+                        <input type="date" id="promoExpiry" required>
+                        <button type="submit" class="btn">Create Promo Code</button>
+                    </form>
+
+                    <div class="blast-section">
+                        <h4><i class="fas fa-paper-plane" style="margin-right:6px;"></i>Email Blast</h4>
+                        <p style="font-size:13px;color:#666;">Send a promo to all registered users.</p>
+                        <label>Select Active Promo</label>
+                        <select id="blastPromoSelect"><option value="">Loading promos...</option></select>
+                        <button class="btn btn-info" onclick="sendBlast()" style="margin-top:10px;">Send Email Blast</button>
+                        <p id="blastResult" style="font-size:13px;margin-top:8px;color:#666;"></p>
                     </div>
-                `;
-            });
-        } catch (error) {
-            console.error('Error loading menu:', error);
-            document.getElementById('menuList').innerHTML = '<p style="color:red;">Failed to load menu. Is the server running?</p>';
+                </div>
+                <div class="card" style="max-height:600px;overflow-y:auto;">
+                    <h3>Existing Promos</h3>
+                    <div id="promoList"><p>Loading promos...</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- USERS TAB -->
+        <div id="users" class="tab-content">
+            <h2>Registered Users</h2>
+            <div class="card">
+                <table>
+                    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Points</th><th>Tier</th><th>Joined</th></tr></thead>
+                    <tbody id="usersTableBody"><tr><td colspan="6">Loading users...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- WHOLESALE TAB -->
+        <div id="wholesale" class="tab-content">
+            <h2>Pending Wholesale Applications</h2>
+            <p>Review and approve businesses applying for bulk discounts.</p>
+            <div id="wholesaleList" class="grid-2"><p>Loading applications...</p></div>
+        </div>
+
+        <!-- GALLERY TAB -->
+        <div id="gallery" class="tab-content">
+            <h2>Gallery Management</h2>
+            <div class="card"><p>Gallery integration coming soon...</p></div>
+        </div>
+
+        <!-- MESSAGES TAB -->
+        <div id="messages" class="tab-content">
+            <h2>Customer Enquiries</h2>
+            <div id="messageList" class="grid-2"><p>Loading messages...</p></div>
+        </div>
+
+        <!-- CUSTOM ORDERS TAB -->
+        <div id="customOrders" class="tab-content">
+            <h2>Custom Cake Requests</h2>
+            <div id="customOrdersList" class="grid-2"><p>Loading custom orders...</p></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api/admin';
+        const PUBLIC_API_URL = 'http://localhost:5000/api/products';
+
+        function openTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName).classList.add('active');
+            event.currentTarget.classList.add('active');
         }
-    }
 
-    // --- 2. HANDLE FORM SUBMIT (ADD OR UPDATE) ---
-    document.getElementById('menuForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
+        // ─── MENU ───────────────────────────────────────────
+        document.getElementById('menuForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('editItemId').value;
+            const formData = new FormData();
+            formData.append('name', document.getElementById('itemName').value);
+            formData.append('price', document.getElementById('itemPrice').value);
+            formData.append('stock', document.getElementById('itemStock').value);
+            formData.append('description', document.getElementById('itemDesc').value);
+            
+            const imageFile = document.getElementById('itemImage').files[0];
+            if (imageFile) {
+                formData.append('image', imageFile);
+            }
+            
+            const url = editId ? `${API_URL}/menu/${editId}` : `${API_URL}/menu`;
+            const method = editId ? 'PUT' : 'POST';
+            
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Item saved successfully!');
+                    e.target.reset();
+                    document.getElementById('editItemId').value = '';
+                    loadMenu();
+                } else {
+                    alert(data.message || 'Failed to save item');
+                }
+            } catch (err) {
+                console.error(err);
+                alert('An error occurred');
+            }
+        });
 
-        const editId = document.getElementById('editItemId').value;
-        const itemData = {
-            name: document.getElementById('itemName').value,
-            price: document.getElementById('itemPrice').value,
-            description: document.getElementById('itemDesc').value
-        };
+        async function loadMenu() {
+            try {
+                const res = await fetch(PUBLIC_API_URL);
+                const items = await res.json();
+                const div = document.getElementById('menuList');
+                div.innerHTML = '';
+                items.forEach(item => {
+                    div.innerHTML += `<div id="menu-item-${item._id}" style="border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <strong>${item.name}</strong>
+                            <div>
+                                <button class="btn btn-small btn-info" onclick="toggleEditItem('${item._id}')">✏️ Edit</button>
+                                <button class="btn btn-small btn-danger" onclick="deleteMenuItem('${item._id}')">Delete</button>
+                            </div>
+                        </div>
+                        <div id="view-${item._id}">
+                            <small>Price: NPR ${item.price} · Stock: ${item.stock || 0}</small>
+                        </div>
+                        <div id="edit-${item._id}" style="display:none;margin-top:8px;">
+                            <div style="display:flex;gap:8px;align-items:flex-end;">
+                                <div style="flex:1;"><label style="font-size:12px;">Price (NPR)</label><input type="number" id="price-${item._id}" value="${item.price}" style="padding:6px;"></div>
+                                <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="stock-${item._id}" value="${item.stock || 0}" style="padding:6px;"></div>
+                                <button class="btn btn-small btn-success" onclick="saveItemEdit('${item._id}')">Save</button>
+                                <button class="btn btn-small" onclick="toggleEditItem('${item._id}')" style="background:#95a5a6;">Cancel</button>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+            } catch (e) { console.error('Error loading menu:', e); }
+        }
 
-        try {
-            let response;
-            if (editId) {
-                // If there's an ID, we are UPDATING (PUT)
-                response = await fetch(`${API_URL}/menu/${editId}`, {
+        function toggleEditItem(id) {
+            const editDiv = document.getElementById(`edit-${id}`);
+            const viewDiv = document.getElementById(`view-${id}`);
+            const isHidden = editDiv.style.display === 'none';
+            editDiv.style.display = isHidden ? 'block' : 'none';
+            viewDiv.style.display = isHidden ? 'none' : 'block';
+        }
+
+        async function saveItemEdit(id) {
+            const price = Number(document.getElementById(`price-${id}`).value);
+            const stock = Number(document.getElementById(`stock-${id}`).value);
+            try {
+                const res = await fetch(`${API_URL}/menu/${id}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(itemData)
+                    body: JSON.stringify({ price, stock })
                 });
-            } else {
-                // If no ID, we are ADDING (POST)
-                response = await fetch(`${API_URL}/menu`, {
+                const data = await res.json();
+                if (data.success) { alert('Item updated!'); loadMenu(); }
+                else alert(data.message || 'Failed');
+            } catch (e) { console.error(e); alert('Update failed'); }
+        }
+
+        async function deleteMenuItem(id) {
+            if (!confirm('Delete this item?')) return;
+            await fetch(`${API_URL}/menu/${id}`, { method: 'DELETE' });
+            loadMenu();
+        }
+
+        // ─── ORDERS ─────────────────────────────────────────
+        async function loadOrders() {
+            try {
+                const res = await fetch(`${API_URL}/orders`);
+                const data = await res.json();
+                const div = document.getElementById('ordersList');
+                div.innerHTML = '';
+                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No orders yet.</p>'; return; }
+
+                data.data.forEach(order => {
+                    const shortId = String(order._id).slice(-8).toUpperCase();
+                    const userName = order.user?.name || 'Guest';
+                    const userEmail = order.user?.email || 'N/A';
+                    const items = (order.orderItems || []).map(i => `${i.name} ×${i.qty}`).join(', ');
+                    const date = new Date(order.createdAt).toLocaleDateString();
+
+                    div.innerHTML += `<div class="card">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                            <div>
+                                <strong>#${shortId}</strong> — ${userName} (${userEmail})<br>
+                                <small style="color:#888;">${date}</small>
+                            </div>
+                            <span class="badge ${order.status}">${order.status}</span>
+                        </div>
+                        <p style="margin:5px 0;font-size:13px;color:#555;"><strong>Items:</strong> ${items}</p>
+                        <p style="margin:5px 0;"><strong>Total:</strong> NPR ${order.totalPrice}${order.promoCode ? ` (Promo: ${order.promoCode})` : ''}</p>
+                        <div style="margin-top:10px;">
+                            <select id="status-${order._id}" style="width:auto;display:inline-block;margin-right:8px;">
+                                ${['Processing','Confirmed','Out for Delivery','Delivered','Cancelled'].map(s =>
+                                    `<option value="${s}" ${order.status === s ? 'selected' : ''}>${s}</option>`
+                                ).join('')}
+                            </select>
+                            <button class="btn btn-small btn-success" onclick="updateOrderStatus('${order._id}')">Update</button>
+                        </div>
+                    </div>`;
+                });
+            } catch (e) { console.error('Error loading orders:', e); }
+        }
+
+        async function updateOrderStatus(orderId) {
+            const status = document.getElementById(`status-${orderId}`).value;
+            try {
+                const res = await fetch(`${API_URL}/orders/${orderId}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                if (res.ok) { alert(`Order updated to: ${status}`); loadOrders(); }
+            } catch (e) { console.error(e); }
+        }
+
+        // ─── PROMOS ─────────────────────────────────────────
+        document.getElementById('promoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const res = await fetch(`${API_URL}/promos`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(itemData)
+                    body: JSON.stringify({
+                        code: document.getElementById('promoCode').value,
+                        discountPercentage: Number(document.getElementById('promoDiscount').value),
+                        minimumSpend: Number(document.getElementById('promoMinSpend').value),
+                        expirationDate: document.getElementById('promoExpiry').value
+                    })
                 });
-            }
+                const data = await res.json();
+                if (data.success) { alert('Promo created!'); e.target.reset(); loadPromos(); }
+                else alert(data.message);
+            } catch (err) { console.error(err); }
+        });
 
-            if(response.ok) {
-                resetForm();
-                loadMenu(); // Refresh the visual list
-            }
-        } catch (error) {
-            console.error('Error saving item:', error);
-        }
-    });
-
-    // --- 3. PREPARE FORM FOR EDITING ---
-    function startEdit(id, name, price, desc) {
-        document.getElementById('formTitle').innerText = "Edit Menu Item";
-        document.getElementById('submitBtn').innerText = "Update Item";
-        document.getElementById('cancelBtn').style.display = "block"; // Show cancel button
-        
-        // Fill the inputs
-        document.getElementById('editItemId').value = id;
-        document.getElementById('itemName').value = name;
-        document.getElementById('itemPrice').value = price;
-        document.getElementById('itemDesc').value = desc;
-        
-        // Scroll to top so user sees the form
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    // --- 4. RESET FORM ---
-    function resetForm() {
-        document.getElementById('menuForm').reset();
-        document.getElementById('editItemId').value = '';
-        document.getElementById('formTitle').innerText = "Add Menu Item";
-        document.getElementById('submitBtn').innerText = "Save to Database";
-        document.getElementById('cancelBtn').style.display = "none";
-    }
-
-    // --- 5. DELETE MENU ITEM ---
-    async function deleteMenuItem(id) {
-        if(confirm('Are you sure you want to delete this pastry?')) {
+        async function loadPromos() {
             try {
-                await fetch(`${API_URL}/menu/${id}`, { method: 'DELETE' });
-                loadMenu(); 
-            } catch (error) {
-                console.error('Error deleting item:', error);
-            }
+                const res = await fetch(`${API_URL}/promos`);
+                const data = await res.json();
+                const div = document.getElementById('promoList');
+                const select = document.getElementById('blastPromoSelect');
+                div.innerHTML = '';
+                select.innerHTML = '<option value="">-- Select a promo --</option>';
+
+                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No promos yet.</p>'; return; }
+
+                data.data.forEach(p => {
+                    const exp = new Date(p.expirationDate).toLocaleDateString();
+                    const expired = new Date() > new Date(p.expirationDate);
+                    div.innerHTML += `<div style="border-bottom:1px solid #eee;padding:10px 0;">
+                        <strong style="font-size:16px;letter-spacing:1px;">${p.code}</strong>
+                        <span class="badge ${p.isActive && !expired ? 'active' : 'inactive'}" style="margin-left:8px;">${p.isActive && !expired ? 'Active' : expired ? 'Expired' : 'Inactive'}</span><br>
+                        <small>${p.discountPercentage}% off · Min spend: NPR ${p.minimumSpend} · Expires: ${exp}</small><br>
+                        <button class="btn btn-small ${p.isActive ? 'btn-danger' : 'btn-success'}" onclick="togglePromo('${p._id}')">${p.isActive ? 'Deactivate' : 'Activate'}</button>
+                    </div>`;
+
+                    if (p.isActive && !expired) {
+                        select.innerHTML += `<option value="${p._id}">${p.code} (${p.discountPercentage}% off)</option>`;
+                    }
+                });
+            } catch (e) { console.error(e); }
         }
-    }
 
-    // --- 6. FETCH AND DISPLAY MESSAGES ---
-    async function loadMessages() {
-        try {
-            const response = await fetch(`${API_URL}/messages`);
-            const data = await response.json();
-            
-            const messageDiv = document.getElementById('messageList');
-            messageDiv.innerHTML = '';
+        async function togglePromo(id) {
+            await fetch(`${API_URL}/promos/${id}/toggle`, { method: 'PUT' });
+            loadPromos();
+        }
 
-            if (!data.data || data.data.length === 0) {
-                messageDiv.innerHTML = '<p>No new messages.</p>';
-                return;
-            }
+        async function sendBlast() {
+            const promoId = document.getElementById('blastPromoSelect').value;
+            const resultEl = document.getElementById('blastResult');
+            if (!promoId) { alert('Please select a promo code'); return; }
+            if (!confirm('Send this promo to ALL registered users?')) return;
 
-            data.data.forEach(msg => {
-                const date = new Date(msg.createdAt).toLocaleDateString();
-                // We create a card with a hidden details section
-                messageDiv.innerHTML += `
-                    <div class="card" style="flex: 1 1 calc(50% - 20px); min-width: 300px;">
-                        <h3 style="margin-top:0;">From: ${msg.name}</h3>
-                        <p style="color: #666; margin-bottom:5px;">Received: ${date}</p>
-                        
-                        <button class="view-btn" onclick="toggleMessage('${msg._id}')">Read Full Message</button>
-                        
-                        <div id="msg-${msg._id}" class="msg-details">
-                            <strong>Contact Email:</strong> <a href="mailto:${msg.email}">${msg.email}</a><br><br>
-                            <strong>Message:</strong><br>
-                            <p style="line-height: 1.5;">${msg.message}</p>
+            resultEl.textContent = 'Sending...';
+            try {
+                const res = await fetch(`${API_URL}/promos/blast`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ promoId })
+                });
+                const data = await res.json();
+                resultEl.textContent = data.message || 'Done!';
+                resultEl.style.color = data.success ? '#2ecc71' : '#e74c3c';
+            } catch (e) { resultEl.textContent = 'Failed to send blast'; resultEl.style.color = '#e74c3c'; }
+        }
+
+        // ─── USERS ──────────────────────────────────────────
+        async function loadUsers() {
+            try {
+                const res = await fetch(`${API_URL}/users`);
+                const data = await res.json();
+                const tbody = document.getElementById('usersTableBody');
+                tbody.innerHTML = '';
+                if (!data.data || data.data.length === 0) { tbody.innerHTML = '<tr><td colspan="6">No users found.</td></tr>'; return; }
+
+                data.data.forEach(u => {
+                    const tier = (u.tier || 'Bronze').toLowerCase();
+                    const joined = new Date(u.createdAt).toLocaleDateString();
+                    tbody.innerHTML += `<tr>
+                        <td>${u.name}</td><td>${u.email}</td>
+                        <td>${u.role || u.type || 'customer'}</td>
+                        <td><strong>${u.points || 0}</strong></td>
+                        <td><span class="badge ${tier}">${u.tier || 'Bronze'}</span></td>
+                        <td>${joined}</td>
+                    </tr>`;
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        // ─── WHOLESALE ──────────────────────────────────────
+        async function loadWholesaleApps() {
+            try {
+                const res = await fetch(`${API_URL}/wholesale`);
+                const data = await res.json();
+                const div = document.getElementById('wholesaleList');
+                const badge = document.getElementById('wholesaleCount');
+                div.innerHTML = '';
+                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No pending applications.</p>'; badge.innerText = '0'; return; }
+                badge.innerText = data.data.length;
+                data.data.forEach(app => {
+                    div.innerHTML += `<div class="card">
+                        <h3 style="margin-bottom:5px;">${app.businessName} <span class="badge special">${app.subscription}</span></h3>
+                        <p style="margin:0 0 10px;color:#666;">Type: ${app.businessType}</p>
+                        <strong>Contact:</strong> ${app.name} (${app.email})<br>
+                        <strong>Phone:</strong> ${app.businessPhone}<br>
+                        <strong>Est. Volume:</strong> ${app.monthlyVolume}<br>
+                        <strong>Tax ID:</strong> ${app.taxId || 'N/A'}<br><br>
+                        <div style="background:#f9f9f9;padding:10px;border-radius:4px;font-size:13px;">
+                            <strong>Special Requirements:</strong><br>${app.requirements || 'None specified.'}
                         </div>
-                    </div>
-                `;
-            });
-        } catch (error) {
-            console.error('Error loading messages:', error);
-            document.getElementById('messageList').innerHTML = '<p style="color:red;">Failed to load messages.</p>';
+                        <button class="btn btn-success" style="margin-top:15px;" onclick="approveWholesale('${app._id}')">Approve Application</button>
+                    </div>`;
+                });
+            } catch (e) { console.error(e); }
         }
-    }
 
-    // --- 7. TOGGLE MESSAGE VISIBILITY ---
-    function toggleMessage(id) {
-        const detailsDiv = document.getElementById(`msg-${id}`);
-        if (detailsDiv.style.display === "block") {
-            detailsDiv.style.display = "none";
-        } else {
-            detailsDiv.style.display = "block";
+        async function approveWholesale(id) {
+            if (!confirm('Approve this wholesale account?')) return;
+            const res = await fetch(`${API_URL}/wholesale/${id}/approve`, { method: 'PUT' });
+            if (res.ok) { alert('Approved!'); loadWholesaleApps(); }
         }
-    }
 
-    // Boot up
-    window.onload = () => {
-        loadMenu();
-        loadMessages();
-    };
-</script>
+        // ─── MESSAGES ───────────────────────────────────────
+        async function loadMessages() {
+            try {
+                const res = await fetch(`${API_URL}/messages`);
+                const data = await res.json();
+                const div = document.getElementById('messageList');
+                div.innerHTML = '';
+                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No new messages.</p>'; return; }
 
+                data.data.forEach(msg => {
+                    const date = new Date(msg.createdAt).toLocaleDateString('en-US', {
+                        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                    });
+
+                    let replySection = '';
+                    if (msg.replied) {
+                        replySection = `
+                            <div style="background:#f0fff4;padding:12px 16px;border-radius:8px;border-left:4px solid #2ecc71;margin-top:10px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <small style="color:#2ecc71;font-weight:bold;">✅ Replied</small>
+                                    <div>
+                                        <button class="btn btn-small btn-info" onclick="resendReply('${msg._id}')" title="Resend this reply via email">📧 Resend Email</button>
+                                        <button class="btn btn-small" onclick="editReply('${msg._id}')" title="Edit and resend" style="background:#95a5a6;">✏️ Edit</button>
+                                    </div>
+                                </div>
+                                <p style="margin:0;font-size:14px;color:#333;line-height:1.6;" id="replyText-${msg._id}">${msg.replyText}</p>
+                            </div>
+                            <div id="editArea-${msg._id}" style="display:none;" class="reply-area">
+                                <textarea id="editReply-${msg._id}" rows="3" style="margin-top:10px;">${msg.replyText}</textarea>
+                                <div style="display:flex;gap:8px;margin-top:6px;">
+                                    <button class="btn btn-small btn-info" onclick="replyToMessage('${msg._id}', true)">Update & Resend</button>
+                                    <button class="btn btn-small" onclick="cancelEdit('${msg._id}')" style="background:#95a5a6;">Cancel</button>
+                                </div>
+                            </div>`;
+                    } else {
+                        replySection = `
+                            <div class="reply-area" id="replyArea-${msg._id}">
+                                <textarea id="reply-${msg._id}" rows="3" placeholder="Type your reply... This will be emailed to ${msg.email}"></textarea>
+                                <div style="display:flex;align-items:center;gap:10px;margin-top:6px;">
+                                    <button class="btn btn-small btn-info" id="replyBtn-${msg._id}" onclick="replyToMessage('${msg._id}', false)">
+                                        📧 Send Reply
+                                    </button>
+                                    <small style="color:#999;">Reply will be emailed to ${msg.email}</small>
+                                </div>
+                                <p id="replyStatus-${msg._id}" style="font-size:13px;margin:6px 0 0;display:none;"></p>
+                            </div>`;
+                    }
+
+                    div.innerHTML += `<div class="card" id="msgCard-${msg._id}">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div>
+                                <strong style="font-size:15px;">${msg.name}</strong>
+                                <a href="mailto:${msg.email}" style="color:#3498db;font-size:13px;margin-left:6px;">${msg.email}</a>
+                            </div>
+                            <small style="color:#aaa;">${date}</small>
+                        </div>
+                        <div style="background:#f8f9fa;padding:12px 16px;border-radius:8px;margin:12px 0 0;border-left:4px solid #ddd;">
+                            <small style="color:#aaa;text-transform:uppercase;letter-spacing:0.5px;font-size:11px;">Customer Message</small>
+                            <p style="margin:6px 0 0;font-size:14px;color:#555;line-height:1.6;">${msg.message}</p>
+                        </div>
+                        ${replySection}
+                    </div>`;
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function replyToMessage(id, isEdit) {
+            const textareaId = isEdit ? `editReply-${id}` : `reply-${id}`;
+            const textarea = document.getElementById(textareaId);
+            const replyText = textarea?.value?.trim();
+            if (!replyText) { alert('Please type a reply'); return; }
+
+            // Show loading state
+            const btn = isEdit
+                ? textarea.parentElement.querySelector('.btn-info')
+                : document.getElementById(`replyBtn-${id}`);
+            const originalText = btn.textContent;
+            btn.textContent = '⏳ Sending...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_URL}/messages/${id}/reply`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ replyText })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    if (data.emailSent) {
+                        alert(`✅ Reply sent and emailed to the customer successfully!`);
+                    } else {
+                        alert(`⚠️ Reply saved, but email delivery failed.\n\n${data.message}\n\nYou can resend the email later from the Enquiries tab.`);
+                    }
+                    loadMessages();
+                } else {
+                    alert('❌ ' + (data.message || 'Failed to save reply'));
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                console.error(e);
+                alert('❌ Network error — could not reach server');
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        async function resendReply(id) {
+            const replyText = document.getElementById(`replyText-${id}`)?.textContent?.trim();
+            if (!replyText) { alert('No reply text found'); return; }
+            if (!confirm('Resend this reply via email to the customer?')) return;
+
+            try {
+                const res = await fetch(`${API_URL}/messages/${id}/reply`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ replyText })
+                });
+                const data = await res.json();
+                if (data.emailSent) {
+                    alert('✅ Email resent successfully!');
+                } else {
+                    alert(`⚠️ Email delivery failed:\n${data.message}`);
+                }
+            } catch (e) {
+                alert('❌ Network error');
+            }
+        }
+
+        function editReply(id) {
+            document.getElementById(`editArea-${id}`).style.display = 'block';
+        }
+
+        function cancelEdit(id) {
+            document.getElementById(`editArea-${id}`).style.display = 'none';
+        }
+
+        // ─── CUSTOM ORDERS ──────────────────────────────────
+        async function loadCustomOrders() {
+            try {
+                const res = await fetch(`${API_URL}/custom-orders`);
+                const data = await res.json();
+                const div = document.getElementById('customOrdersList');
+                div.innerHTML = '';
+                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No custom cake requests yet.</p>'; return; }
+
+                data.data.forEach(order => {
+                    const date = new Date(order.createdAt).toLocaleDateString('en-US', {
+                        year: 'numeric', month: 'short', day: 'numeric'
+                    });
+                    const statusClass = order.status.toLowerCase().replace(/\s+/g, '-');
+                    const statuses = ['Pending Review', 'Contacted', 'Baking', 'Completed', 'Rejected'];
+
+                    const imageSection = order.referenceImage
+                        ? `<div style="margin:10px 0;"><img src="${order.referenceImage}" alt="Reference" style="max-width:100%;max-height:150px;border-radius:6px;object-fit:cover;border:1px solid #eee;"></div>`
+                        : '';
+
+                    div.innerHTML += `<div class="card">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+                            <div>
+                                <strong style="font-size:15px;">${order.customerName}</strong><br>
+                                <small style="color:#888;">${date}</small>
+                            </div>
+                            <span class="badge ${statusClass}">${order.status}</span>
+                        </div>
+
+                        <div style="background:#f8f9fa;padding:12px;border-radius:8px;margin:10px 0;border-left:4px solid var(--primary);">
+                            <small style="color:#aaa;text-transform:uppercase;font-size:11px;letter-spacing:0.5px;">Cake Description</small>
+                            <p style="margin:4px 0 0;font-size:14px;color:#555;line-height:1.5;">${order.cakeDescription}</p>
+                        </div>
+
+                        ${imageSection}
+
+                        <div style="font-size:13px;color:#666;margin:6px 0;">
+                            <strong>📞 Phone:</strong> ${order.phone}<br>
+                            <strong>📧 Email:</strong> ${order.email}<br>
+                            <strong>🎂 Flavor:</strong> ${order.flavorPreference || 'Not specified'}
+                        </div>
+
+                        <div style="display:flex;gap:8px;align-items:center;margin-top:12px;">
+                            <select id="customStatus-${order._id}" style="width:auto;flex:1;">
+                                ${statuses.map(s => `<option value="${s}" ${order.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                            </select>
+                            <button class="btn btn-small btn-success" onclick="updateCustomStatus('${order._id}')">Update</button>
+                        </div>
+                    </div>`;
+                });
+            } catch (e) { console.error('Error loading custom orders:', e); }
+        }
+
+        async function updateCustomStatus(id) {
+            const status = document.getElementById(`customStatus-${id}`).value;
+            try {
+                const res = await fetch(`${API_URL}/custom-orders/${id}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                const data = await res.json();
+                if (data.success) { alert(`Status updated to: ${status}`); loadCustomOrders(); }
+                else alert(data.message || 'Failed');
+            } catch (e) { console.error(e); alert('Update failed'); }
+        }
+
+        // ─── INIT ───────────────────────────────────────────
+        window.onload = () => {
+            loadMenu();
+            loadOrders();
+            loadMessages();
+            loadWholesaleApps();
+            loadPromos();
+            loadUsers();
+            loadCustomOrders();
+        };
+    </script>
 </body>
 </html>

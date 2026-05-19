@@ -93,9 +93,9 @@ document.addEventListener('DOMContentLoaded', function() {
                             <img src="img/placeholder.jpg" alt="${item.name}">
                             <div>
                                 <h4>${item.name}</h4>
-                                <p>Qty: ${item.quantity} × $${item.price}</p>
+                                <p>Qty: ${item.quantity} × NPR ${item.price}</p>
                             </div>
-                            <span class="item-price">$${(item.quantity * item.price).toFixed(2)}</span>
+                            <span class="item-price">NPR ${(item.quantity * item.price).toFixed(0)}</span>
                         `;
                         itemsContainer.appendChild(itemElement);
                     });
@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (footer) {
                     const totalElement = footer.querySelector('.order-total span:last-child');
                     if (totalElement) {
-                        totalElement.textContent = `$${orderData.total.toFixed(2)}`;
+                        totalElement.textContent = `NPR ${orderData.total.toFixed(0)}`;
                     }
                 }
             }
@@ -312,6 +312,10 @@ async function initializeAccountData() {
             document.getElementById('member-since').textContent = accountData.joinDate?.split('-')[0] || '2024';
             document.getElementById('rewards-points').textContent = accountData.points || 0;
             
+            // Update tier display
+            const tierEl = document.getElementById('account-tier');
+            if (tierEl) tierEl.textContent = accountData.tier || 'Bronze';
+            
             // Update form fields with real data
             if (document.getElementById('full-name')) {
                 document.getElementById('full-name').value = accountData.name || userData.name || '';
@@ -426,9 +430,9 @@ function updateOrderCard(cardElement, orderData) {
                 <img src="img/placeholder.jpg" alt="${item.name}">
                 <div>
                     <h4>${item.name}</h4>
-                    <p>Qty: ${item.quantity} × $${item.price}</p>
+                    <p>Qty: ${item.quantity} × NPR ${item.price}</p>
                 </div>
-                <span class="item-price">$${(item.quantity * item.price).toFixed(2)}</span>
+                <span class="item-price">NPR ${(item.quantity * item.price).toFixed(0)}</span>
             `;
             itemsContainer.appendChild(itemElement);
         });
@@ -438,7 +442,7 @@ function updateOrderCard(cardElement, orderData) {
     if (footer) {
         const totalElement = footer.querySelector('.order-total span:last-child');
         if (totalElement) {
-            totalElement.textContent = `$${orderData.total.toFixed(2)}`;
+            totalElement.textContent = `NPR ${orderData.total.toFixed(0)}`;
         }
     }
 }

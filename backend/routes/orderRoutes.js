@@ -3,16 +3,13 @@ const router  = express.Router();
 const Order   = require('../models/order');
 const User    = require('../models/user');
 const { protect } = require('../middleware/authMiddleware');
-const { sendOrderConfirmationEmail } = require('../utils/emailService');  // ← NEW
+const { sendOrderConfirmationEmail } = require('../utils/emailService');
+const { getTierFromPoints } = require('../utils/loyalty');
 
-function getTierFromPoints(points) {
-    if (points >= 1500) return 'gold';
-    if (points >= 500)  return 'silver';
-    return 'bronze';
-}
+
 
 router.post('/', protect, async (req, res) => {
-    const { orderItems, shippingAddress, paymentMethod, totalPrice } = req.body;
+    const { orderItems, shippingAddress, paymentMethod, totalPrice, promoCode, discount } = req.body;
 
     if (!orderItems || orderItems.length === 0)
         return res.status(400).json({ message: 'No order items' });
@@ -23,7 +20,9 @@ router.post('/', protect, async (req, res) => {
             orderItems,
             shippingAddress,
             paymentMethod,
-            totalPrice
+            totalPrice,
+            promoCode: promoCode || '',
+            discount:  discount  || 0
         });
 
         const createdOrder = await order.save();
@@ -91,6 +90,48 @@ router.get('/:id', protect, async (req, res) => {
 
         if (order) res.json(order);
         else       res.status(404).json({ message: 'Order not found' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+});
+
+// ── UPDATE ORDER STATUS (Admin) ─────────────────────────────
+router.put('/:id/status', protect, async (req, res) => {
+    const { status } = req.body;
+    try {
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        order.status = status;
+
+        if (status === 'Delivered') {
+            order.isDelivered = true;
+            order.deliveredAt = new Date();
+
+            // Award loyalty points when delivered (1 point per 10 NPR)
+            if (order.user) {
+                try {
+                    const user = await User.findById(order.user);
+                    if (user) {
+                        const pointsEarned = Math.floor(order.totalPrice / 10);
+                        user.points += pointsEarned;
+                        user.tier = getTierFromPoints(user.points);
+                        await user.save();
+                        console.log(`✅ Awarded ${pointsEarned} points to user ${user.email} (now ${user.points} pts, tier: ${user.tier})`);
+                    }
+                } catch (pointsErr) {
+                    console.error('Points update on delivery failed:', pointsErr);
+                }
+            }
+        }
+
+        if (status === 'Cancelled') {
+            order.isDelivered = false;
+        }
+
+        const updatedOrder = await order.save();
+        res.json(updatedOrder);
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Server Error' });

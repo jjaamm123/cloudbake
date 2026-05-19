@@ -5,7 +5,7 @@ class Auth {
 
     static getUser() {
         try {
-            const user = localStorage.getItem('cloudbakeUser'); 
+            const user = localStorage.getItem('cloudbakes_user'); 
             return user ? JSON.parse(user) : null;
         } catch (error) {
             console.error('Error parsing user data:', error);
@@ -15,7 +15,7 @@ class Auth {
 
     static logout() {
         localStorage.removeItem('cloudbakes_token');
-        localStorage.removeItem('cloudbakeUser');
+        localStorage.removeItem('cloudbakes_user');
         window.location.href = 'login.html';
     }
 

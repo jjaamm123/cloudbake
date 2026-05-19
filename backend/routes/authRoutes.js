@@ -6,22 +6,13 @@ const { protect } = require('../middleware/authMiddleware');
 const {
     sendWelcomeEmail,
     sendLoginNotificationEmail
-} = require('../utils/emailService');                  
+} = require('../utils/emailService');
+const { getTierFromPoints, pointsToNextTier } = require('../utils/loyalty');
 
-function getTierFromPoints(points) {
-    if (points >= 1500) return 'gold';
-    if (points >= 500)  return 'silver';
-    return 'bronze';
-}
 
-function pointsToNextTier(points) {
-    if (points < 500)  return { next: 'silver', needed: 500  - points };
-    if (points < 1500) return { next: 'gold',   needed: 1500 - points };
-    return null;
-}
 
-const generateToken = (id) =>
-    jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+const generateToken = (id, rememberMe = false) =>
+    jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: rememberMe ? '30d' : '1d' });
 
 router.post('/register', async (req, res) => {
     const { name, email, password, type } = req.body;
@@ -31,7 +22,7 @@ router.post('/register', async (req, res) => {
         if (userExists)
             return res.status(400).json({ message: 'User already exists' });
 
-        const startingPoints = 100;
+        const startingPoints = 10;
         const user = await User.create({
             name,
             email,
@@ -66,7 +57,7 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password, rememberMe } = req.body;
 
     try {
         const user = await User.findOne({ email });
@@ -104,7 +95,7 @@ router.post('/login', async (req, res) => {
                 nextTier:     progress?.next   || null,
                 pointsNeeded: progress?.needed || 0,
                 joinDate:     user.createdAt,
-                token:        generateToken(user._id)
+                token:        generateToken(user._id, !!rememberMe)
             });
         } else {
             res.status(401).json({ message: 'Invalid email or password' });

@@ -11,7 +11,9 @@ const productSchema = new mongoose.Schema({
     },
     image: { type: String, required: true },
     rating: { type: Number, default: 4.5 },
-    isAvailable: { type: Boolean, default: true }
+    isAvailable: { type: Boolean, default: true },
+    stock: { type: Number, default: 0 },
+    isSpecial: { type: Boolean, default: false }
 });
 
 module.exports = mongoose.models.Product || mongoose.model('Product', productSchema);

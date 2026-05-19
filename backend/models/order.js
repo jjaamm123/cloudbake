@@ -18,10 +18,11 @@ const shippingAddressSchema = new mongoose.Schema({
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
+    // FIX: Required is now false so guests can complete checkout
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref:  'User',
-        required: true
+        required: false 
     },
     orderItems:      [orderItemSchema],
     shippingAddress: shippingAddressSchema,
@@ -34,6 +35,8 @@ const orderSchema = new mongoose.Schema({
         default: 'Processing',
         enum:    ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered', 'Cancelled']
     },
+    promoCode:   { type: String, default: '' },
+    discount:    { type: Number, default: 0 },
     paidAt:      { type: Date },
     deliveredAt: { type: Date }
 }, {

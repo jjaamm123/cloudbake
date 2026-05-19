@@ -82,6 +82,13 @@ const registerUser = async (req, res) => {
         });
 
         if (user) {
+            try {
+                const { sendWelcomeEmail } = require('../utils/emailService');
+                await sendWelcomeEmail({ to: user.email, name: user.name });
+            } catch (emailErr) {
+                console.error('Failed to send welcome email:', emailErr.message);
+            }
+
             res.status(201).json({
                 _id: user.id,
                 name: user.name,

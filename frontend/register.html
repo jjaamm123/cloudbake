@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="css/loader.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=Quicksand:wght@400;500;600;700&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
     <div id="loading-overlay">
@@ -22,7 +22,7 @@
                 <div class="sparkle"></div>
                 <div class="sparkle"></div>
             </div>
-            <p class="loading-text">Preparing your welcome treat...</p>
+            <p class="loading-text">Loading...</p>
         </div>
     </div>
 
@@ -61,7 +61,7 @@
             <div class="register-benefits">
                 <div class="benefits-content">
                     <h1><i class="fas fa-cloud"></i> Join CloudBake</h1>
-                    <p class="benefits-subtitle">Create an account and unlock sweet rewards!</p>
+                    <p class="benefits-subtitle">Create an account and unlock member benefits.</p>
                     
                     <div class="benefits-grid">
                         <div class="benefit-card">
@@ -71,7 +71,7 @@
                             <h3>Loyalty Program</h3>
                             <p>Earn points with every purchase. Redeem for discounts, free items, and exclusive treats.</p>
                             <ul class="benefit-list">
-                                <li><i class="fas fa-star"></i> 1 point per $1 spent</li>
+                                <li><i class="fas fa-star"></i> 1 point per NPR 10 spent</li>
                                 <li><i class="fas fa-gift"></i> Birthday bonus</li>
                                 <li><i class="fas fa-trophy"></i> Tier upgrades</li>
                             </ul>
@@ -331,6 +331,26 @@
                             </label>
                             <textarea id="requirements" placeholder="Any special packaging, delivery, or product requirements..." rows="3"></textarea>
                         </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="wholesalePassword">
+                                    <i class="fas fa-lock"></i> Create Password
+                                </label>
+                                <div class="password-wrapper">
+                                    <input type="password" id="wholesalePassword" placeholder="Create a password" required>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="wholesaleConfirmPassword">
+                                    <i class="fas fa-lock"></i> Confirm Password
+                                </label>
+                                <div class="password-wrapper">
+                                    <input type="password" id="wholesaleConfirmPassword" placeholder="Confirm your password" required>
+                                </div>
+                            </div>
+                        </div>
                         
                         <div class="subscription-options">
                             <h3><i class="fas fa-box"></i> Preferred Subscription Plan</h3>
@@ -339,8 +359,8 @@
                                     <input type="radio" name="subscription" value="starter" checked>
                                     <div class="plan-card">
                                         <div class="plan-name">Starter</div>
-                                        <div class="plan-price">$49<span>/month</span></div>
-                                        <div class="plan-desc">30% discount • $200 minimum</div>
+                                        <div class="plan-price">NPR 6,600<span>/month</span></div>
+                                        <div class="plan-desc">30% discount • NPR 27,000 minimum</div>
                                     </div>
                                 </label>
                                 
@@ -349,7 +369,7 @@
                                     <div class="plan-card popular">
                                         <div class="popular-badge">RECOMMENDED</div>
                                         <div class="plan-name">Professional</div>
-                                        <div class="plan-price">$99<span>/month</span></div>
+                                        <div class="plan-price">NPR 13,400<span>/month</span></div>
                                         <div class="plan-desc">40% discount • No minimum</div>
                                     </div>
                                 </label>

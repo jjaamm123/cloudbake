@@ -12,16 +12,21 @@
     --text: #555; 
     --light: #f8e6ec; 
     --white: #fef5f5;
-    --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    --radius: 16px;
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    --radius: 8px;
     --transition: all 0.3s ease;
+    --font-logo: 'Cormorant Garamond', serif;
+    --font-heading: 'Playfair Display', serif;
+    --font-subheading: 'Montserrat', sans-serif;
+    --font-body: 'Inter', sans-serif;
 }
 
 body {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-body);
     color: var(--text);
     background: var(--white);
     line-height: 1.6;
+    letter-spacing: -0.01em;
 }
 
 .container {
@@ -55,11 +60,12 @@ body {
     display: flex;
     align-items: center;
     text-decoration: none;
-    font-family: 'Dancing Script', cursive;
-    font-size: 28px;
+    font-family: var(--font-logo);
+    font-size: 32px;
     font-weight: 700;
     color: var(--primary);
     gap: 10px;
+    letter-spacing: 0.02em;
 }
 
 .logo i {
@@ -148,12 +154,13 @@ body {
 }
 
 .hero-title {
-    font-family: 'Poppins', sans-serif;
-    font-size: 48px;
-    font-weight: 600;
+    font-family: var(--font-heading);
+    font-size: 46px;
+    font-weight: 700;
     line-height: 1.2;
     margin-bottom: 20px;
     color: #333;
+    letter-spacing: -0.02em;
 }
 
 .highlight {
@@ -174,8 +181,12 @@ body {
 }
 
 .hero-subtitle {
-    font-size: 18px;
-    color: var(--text);
+    font-family: var(--font-subheading);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #888;
     margin-bottom: 32px;
     max-width: 500px;
 }
@@ -191,14 +202,15 @@ body {
     border-radius: 50px;
     text-decoration: none;
     font-weight: 600;
-    font-size: 16px;
+    font-size: 15px;
     display: inline-flex;
     align-items: center;
     gap: 10px;
     transition: var(--transition);
     border: none;
     cursor: pointer;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-body);
+    letter-spacing: 0.01em;
 }
 
 .btn-primary {
@@ -236,7 +248,7 @@ body {
     border-radius: 50px;
     text-decoration: none;
     font-weight: 600;
-    font-size: 16px;
+    font-size: 15px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -244,7 +256,7 @@ body {
     transition: var(--transition);
     border: none;
     cursor: pointer;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-body);
 }
 
 .menu-btn-primary {
@@ -378,16 +390,21 @@ body {
 }
 
 .section-title {
-    font-family: 'Poppins', sans-serif;
-    font-size: 36px;
-    font-weight: 600;
+    font-family: var(--font-heading);
+    font-size: 34px;
+    font-weight: 700;
     color: #333;
     margin-bottom: 12px;
+    letter-spacing: -0.01em;
 }
 
 .section-subtitle {
-    font-size: 16px;
-    color: var(--text);
+    font-family: var(--font-subheading);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #888;
     max-width: 400px;
     margin: 0 auto;
 }
@@ -407,8 +424,8 @@ body {
 }
 
 .item-card:hover {
-    transform: translateY(-8px);
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.07);
 }
 
 .item-image {

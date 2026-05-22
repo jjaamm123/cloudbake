@@ -794,23 +794,166 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
-        const orderId = 'CB-' + Math.floor(1000 + Math.random() * 9000);
-        orderIdEl.textContent = orderId;
+        // Show customer details collection modal before submitting
+        showCustomerDetailsModal();
+    }
 
-        if (modalTitle) {
-            modalTitle.textContent = currentMode === 'special'
-                ? 'Your special occasion cake order has been received!'
-                : 'Your custom cake order has been received!';
+    function showCustomerDetailsModal() {
+        // Remove existing modal if present
+        const existing = document.getElementById('customer-details-modal');
+        if (existing) existing.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'customer-details-modal';
+        modal.style.cssText = `
+            position:fixed; inset:0; background:rgba(0,0,0,0.7);
+            display:flex; align-items:center; justify-content:center;
+            z-index:10000; padding:20px;
+        `;
+        modal.innerHTML = `
+            <div style="background:#fff; border-radius:16px; padding:32px; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+                <h3 style="margin:0 0 6px; font-family:'Playfair Display',serif; font-size:1.4rem;">Almost done!</h3>
+                <p style="margin:0 0 20px; color:#666; font-size:0.9rem;">Fill in your contact details so we can confirm your order.</p>
+                <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px; color:#333;">Full Name *</label>
+                <input id="cd-name" type="text" placeholder="Your full name" style="width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:12px;">
+                <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px; color:#333;">Phone Number *</label>
+                <input id="cd-phone" type="tel" placeholder="+977 98XXXXXXXX" style="width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:12px;">
+                <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px; color:#333;">Email Address *</label>
+                <input id="cd-email" type="email" placeholder="you@example.com" style="width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:20px;">
+                <div style="display:flex;gap:10px;">
+                    <button id="cd-submit" style="flex:1;padding:12px;background:var(--primary, #9c88ff);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;">
+                        Place Order
+                    </button>
+                    <button id="cd-cancel" style="padding:12px 16px;background:#f0f0f0;border:none;border-radius:8px;font-size:14px;cursor:pointer;">
+                        Cancel
+                    </button>
+                </div>
+                <p id="cd-error" style="color:#e74c3c;font-size:13px;margin:10px 0 0;display:none;"></p>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('cd-cancel').addEventListener('click', () => modal.remove());
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+        document.getElementById('cd-submit').addEventListener('click', () => submitToBackend(modal));
+    }
+
+    async function submitToBackend(modal) {
+        const name  = document.getElementById('cd-name').value.trim();
+        const phone = document.getElementById('cd-phone').value.trim();
+        const email = document.getElementById('cd-email').value.trim();
+        const errorEl = document.getElementById('cd-error');
+
+        if (!name || !phone || !email) {
+            errorEl.textContent = 'Please fill in all required fields.';
+            errorEl.style.display = 'block';
+            return;
         }
-        if (modalMessage) {
-            modalMessage.textContent = currentMode === 'special'
-                ? 'Our event cake specialists will call you within 24 hours to confirm every detail.'
-                : "We'll contact you within 2 hours to confirm details and provide an exact quote.";
+        if (!/\S+@\S+\.\S+/.test(email)) {
+            errorEl.textContent = 'Please enter a valid email address.';
+            errorEl.style.display = 'block';
+            return;
         }
 
-        successModal.style.display = 'flex';
-        localStorage.removeItem('cloudbake_draft');
-        console.log('Order submitted:', { mode: currentMode, ...order });
+        const submitBtn = document.getElementById('cd-submit');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+        errorEl.style.display = 'none';
+
+        try {
+            const fd = new FormData();
+
+            // Customer details
+            fd.append('customerName', name);
+            fd.append('phone', phone);
+            fd.append('email', email);
+            fd.append('orderMode', currentMode);
+
+            if (currentMode === 'regular') {
+                fd.append('flavor',   order.base  ? order.base.name  : 'Not specified');
+                fd.append('size',     order.size  ? `${order.size.inches}"` : '8"');
+                fd.append('layers',   order.layers ? String(order.layers.count) : '2');
+                fd.append('icing',    order.icing ? order.icing.name : 'Not specified');
+                fd.append('fillings', order.fillings.map(f => f.name).join(', '));
+                fd.append('extras',   order.extras.map(e => e.name).join(', '));
+                fd.append('specialRequest', order.specialRequest || '');
+
+                // Compute base price (before size/layer upgrades)
+                const baseAmt = (order.base ? order.base.price : 0) +
+                                order.fillings.reduce((s, f) => s + f.price, 0) +
+                                (order.icing ? order.icing.price : 0) +
+                                order.extras.reduce((s, e) => s + e.price, 0);
+                const upgrades = order.size.price + order.layers.price;
+                fd.append('basePrice',    String(baseAmt));
+                fd.append('upgradesTotal', String(upgrades));
+                fd.append('finalPrice',   String(Math.round(order.total)));
+
+                // Attach image file
+                const imgInput = document.getElementById('image-upload');
+                if (imgInput && imgInput.files[0]) fd.append('referenceImage', imgInput.files[0]);
+
+            } else {
+                fd.append('occasion',   order.occasion ? order.occasion.name : '');
+                fd.append('flavor',     order.spBase   ? order.spBase.name   : 'Not specified');
+                fd.append('icing',      order.spIcing  ? order.spIcing.name  : 'Not specified');
+                fd.append('tiers',      String(order.tiers.count));
+                fd.append('eventDate',  order.eventDate  || '');
+                fd.append('guestCount', order.guestCount || '');
+                fd.append('colorTheme', order.colorTheme || '');
+                fd.append('venueType',  order.venueType  || '');
+                fd.append('eventDecorations', order.eventDecorations.map(d => d.name).join(', '));
+                fd.append('specialRequest', order.spSpecialRequest || '');
+
+                const occasionAmt = order.occasion ? order.occasion.price : 0;
+                const upgrades = order.tiers.price +
+                                 (order.spBase  ? order.spBase.price  : 0) +
+                                 (order.spIcing ? order.spIcing.price : 0) +
+                                 order.eventDecorations.reduce((s, d) => s + d.price, 0);
+                fd.append('basePrice',     String(occasionAmt));
+                fd.append('upgradesTotal', String(upgrades));
+                fd.append('finalPrice',    String(Math.round(order.total)));
+
+                // Attach special occasion image
+                const spImgInput = document.getElementById('sp-image-upload');
+                if (spImgInput && spImgInput.files[0]) fd.append('referenceImage', spImgInput.files[0]);
+            }
+
+            const API_BASE = 'http://localhost:5000/api';
+            const res = await fetch(`${API_BASE}/orders/custom`, {
+                method: 'POST',
+                body: fd
+                // Do NOT set Content-Type header — browser sets multipart/form-data with boundary automatically
+            });
+
+            const data = await res.json();
+
+            if (res.ok && data.success) {
+                modal.remove();
+                localStorage.removeItem('cloudbake_draft');
+
+                const orderId = String(data.data._id).slice(-6).toUpperCase();
+                if (orderIdEl)    orderIdEl.textContent = orderId;
+                if (modalTitle)   modalTitle.textContent  = currentMode === 'special'
+                    ? 'Your special occasion cake order has been received!'
+                    : 'Your custom cake order has been received!';
+                if (modalMessage) modalMessage.textContent = currentMode === 'special'
+                    ? 'Our event cake specialists will call you within 24 hours to confirm every detail.'
+                    : "We'll contact you within 2 hours to confirm details and provide an exact quote.";
+
+                successModal.style.display = 'flex';
+            } else {
+                errorEl.textContent = data.message || 'Submission failed. Please try again.';
+                errorEl.style.display = 'block';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Place Order';
+            }
+        } catch (err) {
+            console.error('Order submission error:', err);
+            errorEl.textContent = 'Network error — could not reach server. Please try again.';
+            errorEl.style.display = 'block';
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Place Order';
+        }
     }
 
     /* ============================================================

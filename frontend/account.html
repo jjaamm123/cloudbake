@@ -75,6 +75,17 @@
         .order-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; }
         .order-total { font-weight: bold; font-size: 18px; }
 
+        /* Order Tracking UI */
+        .order-tracker { display: flex; justify-content: space-between; align-items: center; position: relative; padding: 15px 0 25px; margin-bottom: 15px; border-bottom: 1px solid #f9f9f9; }
+        .order-tracker::before { content: ''; position: absolute; top: 27px; left: 12%; right: 12%; height: 2px; background: #eee; z-index: 1; }
+        .tracker-node { position: relative; z-index: 2; text-align: center; width: 25%; }
+        .tracker-icon { width: 26px; height: 26px; border-radius: 50%; background: #eee; color: #999; display: flex; align-items: center; justify-content: center; margin: 0 auto 5px; font-size: 12px; font-weight: bold; }
+        .tracker-label { font-size: 11px; color: #888; font-weight: bold; text-transform: uppercase; display: block; }
+        .tracker-node.active .tracker-icon { background: #ff8c42; color: white; box-shadow: 0 0 10px rgba(255,140,66,0.4); }
+        .tracker-node.active .tracker-label { color: #ff8c42; }
+        .tracker-node.completed .tracker-icon { background: #2ecc71; color: white; }
+        .tracker-node.completed .tracker-label { color: #2ecc71; }
+
         /* New Settings Styles */
         .settings-card { border: 1px solid #eee; border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
         .card-header { background: #fafafa; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; }

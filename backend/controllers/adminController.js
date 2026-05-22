@@ -24,12 +24,26 @@ const addMenuItem = async (req, res) => {
     }
 };
 
+const fs = require('fs');
+const path = require('path');
+
 const updateMenuItem = async (req, res) => {
     try {
         const updateData = { ...req.body };
+        
         if (req.file) {
             updateData.image = `/uploads/${req.file.filename}`;
+            
+            // Delete old image from server
+            const existingProduct = await Product.findById(req.params.id);
+            if (existingProduct && existingProduct.image && existingProduct.image.startsWith('/uploads/')) {
+                const oldImagePath = path.join(__dirname, '..', 'public', existingProduct.image);
+                if (fs.existsSync(oldImagePath)) {
+                    fs.unlinkSync(oldImagePath);
+                }
+            }
         }
+        
         const updatedProduct = await Product.findByIdAndUpdate(
             req.params.id, 
             updateData, 
@@ -116,7 +130,15 @@ const getWholesaleApps = async (req, res) => {
 
 const approveWholesale = async (req, res) => {
     try {
-        await User.findByIdAndUpdate(req.params.id, { isApprovedWholesale: true });
+        const user = await User.findByIdAndUpdate(req.params.id, { isApprovedWholesale: true }, { new: true });
+        if (user) {
+            try {
+                const { sendWholesaleApprovalEmail } = require('../utils/emailService');
+                await sendWholesaleApprovalEmail(user);
+            } catch (emailErr) {
+                console.error('Failed to send wholesale approval email:', emailErr.message);
+            }
+        }
         res.status(200).json({ success: true, message: 'Wholesale account approved!' });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -272,6 +294,10 @@ const getCustomOrders = async (req, res) => {
 const updateCustomOrderStatus = async (req, res) => {
     try {
         const { status } = req.body;
+        const allowed = ['Pending', 'Confirmed', 'Baking', 'Completed', 'Cancelled'];
+        if (!allowed.includes(status)) {
+            return res.status(400).json({ success: false, message: `Invalid status. Must be one of: ${allowed.join(', ')}` });
+        }
         const order = await CustomOrder.findById(req.params.id);
         if (!order) return res.status(404).json({ success: false, message: 'Custom order not found' });
 
@@ -283,7 +309,33 @@ const updateCustomOrderStatus = async (req, res) => {
     }
 };
 
+const getAnalytics = async (req, res) => {
+    try {
+        const totalOrdersCount = await Order.countDocuments();
+        const lowStockCount = await Product.countDocuments({ stock: { $lt: 5 } });
+        
+        const revenueAggregation = await Order.aggregate([
+            { $match: { status: 'Delivered' } },
+            { $group: { _id: null, totalRevenue: { $sum: "$totalPrice" } } }
+        ]);
+        const totalRevenue = revenueAggregation.length > 0 ? revenueAggregation[0].totalRevenue : 0;
+
+        res.json({
+            success: true,
+            data: {
+                totalRevenue,
+                totalOrders: totalOrdersCount,
+                lowStockItems: lowStockCount
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 module.exports = {
+    // Analytics
+    getAnalytics,
     // Menu
     addMenuItem,
     updateMenuItem,

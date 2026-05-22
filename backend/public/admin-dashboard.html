@@ -37,6 +37,11 @@
         .badge.baking { background: #e67e22; }
         .badge.completed { background: #2ecc71; }
         .badge.rejected { background: #e74c3c; }
+        .badge.Pending { background: #f39c12; color: #333; }
+        .badge.Confirmed { background: #3498db; }
+        .badge.Baking { background: #e67e22; }
+        .badge.Completed { background: #2ecc71; }
+        .badge.Cancelled { background: #e74c3c; }
         table { width: 100%; border-collapse: collapse; }
         th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
         th { background: #f8f9fa; font-weight: 600; color: #555; }
@@ -53,7 +58,6 @@
         <button class="tab-btn" onclick="openTab('promos')"><i class="fas fa-tag" style="margin-right:8px;"></i>Promotions</button>
         <button class="tab-btn" onclick="openTab('users')"><i class="fas fa-users" style="margin-right:8px;"></i>Users</button>
         <button class="tab-btn" onclick="openTab('wholesale')"><i class="fas fa-store" style="margin-right:8px;"></i>Wholesale <span id="wholesaleCount" class="badge pending" style="margin-left:10px;">0</span></button>
-        <button class="tab-btn" onclick="openTab('gallery')"><i class="fas fa-images" style="margin-right:8px;"></i>Gallery</button>
         <button class="tab-btn" onclick="openTab('messages')"><i class="fas fa-envelope" style="margin-right:8px;"></i>Enquiries</button>
         <button class="tab-btn" onclick="openTab('customOrders')"><i class="fas fa-birthday-cake" style="margin-right:8px;"></i>Custom Requests</button>
     </div>
@@ -62,6 +66,22 @@
 
         <!-- LIVE ORDERS TAB -->
         <div id="dashboard" class="tab-content active">
+            <h2>Business Overview</h2>
+            <div class="grid-2" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom: 20px;" id="business-overview">
+                <div class="card" style="text-align: center; margin-bottom: 0;">
+                    <h3 style="color: #555; font-size: 14px; margin-bottom: 5px;">Total Revenue</h3>
+                    <div id="analytics-revenue" style="font-size: 24px; font-weight: bold; color: #2ecc71;">NPR 0</div>
+                </div>
+                <div class="card" style="text-align: center; margin-bottom: 0;">
+                    <h3 style="color: #555; font-size: 14px; margin-bottom: 5px;">Total Orders</h3>
+                    <div id="analytics-orders" style="font-size: 24px; font-weight: bold; color: #3498db;">0</div>
+                </div>
+                <div class="card" style="text-align: center; margin-bottom: 0;">
+                    <h3 style="color: #555; font-size: 14px; margin-bottom: 5px;">Low Stock Items</h3>
+                    <div id="analytics-low-stock" style="font-size: 24px; font-weight: bold; color: #e74c3c;">0</div>
+                </div>
+            </div>
+            
             <h2>Live Kitchen Queue</h2>
             <div id="ordersList"><p>Loading orders...</p></div>
         </div>
@@ -143,13 +163,7 @@
             <div id="wholesaleList" class="grid-2"><p>Loading applications...</p></div>
         </div>
 
-        <!-- GALLERY TAB -->
-        <div id="gallery" class="tab-content">
-            <h2>Gallery Management</h2>
-            <div class="card"><p>Gallery integration coming soon...</p></div>
-        </div>
-
-        <!-- MESSAGES TAB -->
+        <!-- GALLERY TAB DEPRECATED -->
         <div id="messages" class="tab-content">
             <h2>Customer Enquiries</h2>
             <div id="messageList" class="grid-2"><p>Loading messages...</p></div>
@@ -165,6 +179,21 @@
     <script>
         const API_URL = 'http://localhost:5000/api/admin';
         const PUBLIC_API_URL = 'http://localhost:5000/api/products';
+
+        function showToast(msg, type='success') {
+            const div = document.createElement('div');
+            div.textContent = msg;
+            div.style.position = 'fixed';
+            div.style.bottom = '20px';
+            div.style.right = '20px';
+            div.style.background = type === 'success' ? '#2ecc71' : '#e74c3c';
+            div.style.color = '#fff';
+            div.style.padding = '10px 20px';
+            div.style.borderRadius = '5px';
+            div.style.zIndex = '9999';
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
 
         function openTab(tabName) {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -231,8 +260,9 @@
                         </div>
                         <div id="edit-${item._id}" style="display:none;margin-top:8px;">
                             <div style="display:flex;gap:8px;align-items:flex-end;">
-                                <div style="flex:1;"><label style="font-size:12px;">Price (NPR)</label><input type="number" id="price-${item._id}" value="${item.price}" style="padding:6px;"></div>
+                                <div style="flex:1;"><label style="font-size:12px;">Price</label><input type="number" id="price-${item._id}" value="${item.price}" style="padding:6px;"></div>
                                 <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="stock-${item._id}" value="${item.stock || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;"><label style="font-size:12px;">Image</label><input type="file" id="image-${item._id}" accept="image/*" style="padding:4px; font-size:11px;"></div>
                                 <button class="btn btn-small btn-success" onclick="saveItemEdit('${item._id}')">Save</button>
                                 <button class="btn btn-small" onclick="toggleEditItem('${item._id}')" style="background:#95a5a6;">Cancel</button>
                             </div>
@@ -251,18 +281,24 @@
         }
 
         async function saveItemEdit(id) {
-            const price = Number(document.getElementById(`price-${id}`).value);
-            const stock = Number(document.getElementById(`stock-${id}`).value);
+            const formData = new FormData();
+            formData.append('price', Number(document.getElementById(`price-${id}`).value));
+            formData.append('stock', Number(document.getElementById(`stock-${id}`).value));
+            
+            const imageFile = document.getElementById(`image-${id}`).files[0];
+            if (imageFile) {
+                formData.append('image', imageFile);
+            }
+
             try {
                 const res = await fetch(`${API_URL}/menu/${id}`, {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ price, stock })
+                    body: formData
                 });
                 const data = await res.json();
-                if (data.success) { alert('Item updated!'); loadMenu(); }
-                else alert(data.message || 'Failed');
-            } catch (e) { console.error(e); alert('Update failed'); }
+                if (data.success) { showToast('Item updated!', 'success'); loadMenu(); }
+                else showToast(data.message || 'Failed', 'error');
+            } catch (e) { console.error(e); showToast('Update failed', 'error'); }
         }
 
         async function deleteMenuItem(id) {
@@ -595,50 +631,141 @@
                 const data = await res.json();
                 const div = document.getElementById('customOrdersList');
                 div.innerHTML = '';
-                if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No custom cake requests yet.</p>'; return; }
+                if (!data.data || data.data.length === 0) {
+                    div.innerHTML = '<p>No custom cake requests yet.</p>';
+                    return;
+                }
 
                 data.data.forEach(order => {
                     const date = new Date(order.createdAt).toLocaleDateString('en-US', {
-                        year: 'numeric', month: 'short', day: 'numeric'
+                        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
                     });
-                    const statusClass = order.status.toLowerCase().replace(/\s+/g, '-');
-                    const statuses = ['Pending Review', 'Contacted', 'Baking', 'Completed', 'Rejected'];
 
-                    const imageSection = order.referenceImage
-                        ? `<div style="margin:10px 0;"><img src="${order.referenceImage}" alt="Reference" style="max-width:100%;max-height:150px;border-radius:6px;object-fit:cover;border:1px solid #eee;"></div>`
-                        : '';
+                    const statusColors = {
+                        'Pending':   '#f39c12',
+                        'Confirmed': '#3498db',
+                        'Baking':    '#e67e22',
+                        'Completed': '#2ecc71',
+                        'Cancelled': '#e74c3c'
+                    };
+                    const statusColor = statusColors[order.status] || '#95a5a6';
+                    const isSpecial = order.orderMode === 'special';
 
-                    div.innerHTML += `<div class="card">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-                            <div>
-                                <strong style="font-size:15px;">${order.customerName}</strong><br>
-                                <small style="color:#888;">${date}</small>
+                    // Reference image section
+                    let imageSection = '';
+                    if (order.referenceImage) {
+                        const imgSrc = `http://localhost:5000/uploads/${order.referenceImage}`;
+                        imageSection = `
+                            <div style="margin:10px 0;">
+                                <a href="${imgSrc}" target="_blank" style="
+                                    display:inline-flex; align-items:center; gap:6px;
+                                    background:#3498db; color:#fff; text-decoration:none;
+                                    padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600;
+                                ">
+                                    🖼️ View Reference Image
+                                </a>
+                            </div>`;
+                    }
+
+                    // Build detail rows depending on mode
+                    let detailRows = `
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:#555;margin:10px 0;">
+                            <div><strong>Flavor / Base:</strong> ${order.flavor || 'N/A'}</div>
+                            <div><strong>Icing:</strong> ${order.icing || 'N/A'}</div>`;
+
+                    if (isSpecial) {
+                        detailRows += `
+                            <div><strong>Occasion:</strong> ${order.occasion || 'N/A'}</div>
+                            <div><strong>Tiers:</strong> ${order.tiers || '1'}</div>
+                            ${order.eventDate ? `<div><strong>Event Date:</strong> ${order.eventDate}</div>` : ''}
+                            ${order.guestCount ? `<div><strong>Guests:</strong> ${order.guestCount}</div>` : ''}
+                            ${order.colorTheme ? `<div><strong>Color Theme:</strong> ${order.colorTheme}</div>` : ''}
+                            ${order.eventDecorations ? `<div style="grid-column:1/-1;"><strong>Decorations:</strong> ${order.eventDecorations}</div>` : ''}`;
+                    } else {
+                        detailRows += `
+                            <div><strong>Size:</strong> ${order.size || 'N/A'}</div>
+                            <div><strong>Layers:</strong> ${order.layers || 'N/A'}</div>
+                            ${order.fillings ? `<div style="grid-column:1/-1;"><strong>Fillings:</strong> ${order.fillings}</div>` : ''}
+                            ${order.extras   ? `<div style="grid-column:1/-1;"><strong>Extras:</strong> ${order.extras}</div>` : ''}`;
+                    }
+                    detailRows += '</div>';
+
+                    // Special request note
+                    const reqNote = order.specialRequest
+                        ? `<div style="background:#fffbf0;border-left:3px solid #f39c12;padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;color:#666;margin:6px 0;">
+                               <strong>Special Request:</strong> ${order.specialRequest}
+                           </div>` : '';
+
+                    // Price breakdown
+                    const priceRow = order.finalPrice ? `
+                        <div style="display:flex;gap:16px;font-size:13px;margin:8px 0;padding:8px 12px;background:#f8f9fa;border-radius:6px;">
+                            <span>Base: <strong>Rs ${order.basePrice || 0}</strong></span>
+                            <span>Upgrades: <strong>Rs ${order.upgradesTotal || 0}</strong></span>
+                            <span style="color:#2ecc71;font-weight:700;font-size:14px;">Total: Rs ${order.finalPrice}</span>
+                        </div>` : '';
+
+                    div.innerHTML += `
+                        <div class="card" id="custom-card-${order._id}">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+                                <div>
+                                    <strong style="font-size:15px;">${order.customerName}</strong>
+                                    ${isSpecial ? '<span class="badge special" style="margin-left:6px;font-size:11px;">Special Occasion</span>' : ''}
+                                    <br>
+                                    <small style="color:#888;">${date}</small>
+                                </div>
+                                <span class="badge" id="status-badge-${order._id}" style="background:${statusColor};color:#fff;padding:5px 10px;border-radius:12px;font-size:12px;font-weight:700;">${order.status}</span>
                             </div>
-                            <span class="badge ${statusClass}">${order.status}</span>
-                        </div>
 
-                        <div style="background:#f8f9fa;padding:12px;border-radius:8px;margin:10px 0;border-left:4px solid var(--primary);">
-                            <small style="color:#aaa;text-transform:uppercase;font-size:11px;letter-spacing:0.5px;">Cake Description</small>
-                            <p style="margin:4px 0 0;font-size:14px;color:#555;line-height:1.5;">${order.cakeDescription}</p>
-                        </div>
+                            <div style="font-size:13px;color:#555;margin:4px 0 8px;">
+                                <a href="mailto:${order.email}" style="color:#3498db;">📧 ${order.email}</a>
+                                &nbsp;·&nbsp;
+                                <a href="tel:${order.phone}" style="color:#555;">📞 ${order.phone}</a>
+                            </div>
 
-                        ${imageSection}
+                            ${detailRows}
+                            ${reqNote}
+                            ${priceRow}
+                            ${imageSection}
 
-                        <div style="font-size:13px;color:#666;margin:6px 0;">
-                            <strong>📞 Phone:</strong> ${order.phone}<br>
-                            <strong>📧 Email:</strong> ${order.email}<br>
-                            <strong>🎂 Flavor:</strong> ${order.flavorPreference || 'Not specified'}
-                        </div>
-
-                        <div style="display:flex;gap:8px;align-items:center;margin-top:12px;">
-                            <select id="customStatus-${order._id}" style="width:auto;flex:1;">
-                                ${statuses.map(s => `<option value="${s}" ${order.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-                            </select>
-                            <button class="btn btn-small btn-success" onclick="updateCustomStatus('${order._id}')">Update</button>
-                        </div>
-                    </div>`;
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #eee;">
+                                <button class="btn btn-small btn-success" onclick="quickUpdateCustomStatus('${order._id}', 'Confirmed')">
+                                    ✅ Confirm Order
+                                </button>
+                                <button class="btn btn-small btn-danger" onclick="quickUpdateCustomStatus('${order._id}', 'Cancelled')">
+                                    ✕ Cancel
+                                </button>
+                                <select id="customStatus-${order._id}" style="width:auto;flex:1;min-width:140px;padding:6px 8px;font-size:13px;">
+                                    ${['Pending','Confirmed','Baking','Completed','Cancelled'].map(s =>
+                                        `<option value="${s}" ${order.status === s ? 'selected' : ''}>${s}</option>`
+                                    ).join('')}
+                                </select>
+                                <button class="btn btn-small btn-info" onclick="updateCustomStatus('${order._id}')">Update</button>
+                            </div>
+                        </div>`;
                 });
             } catch (e) { console.error('Error loading custom orders:', e); }
+        }
+
+        async function quickUpdateCustomStatus(id, status) {
+            try {
+                const res = await fetch(`${API_URL}/custom-orders/${id}/status`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    // Update badge in-place without full reload
+                    const badge = document.getElementById(`status-badge-${id}`);
+                    const sel   = document.getElementById(`customStatus-${id}`);
+                    const colors = { Pending:'#f39c12', Confirmed:'#3498db', Baking:'#e67e22', Completed:'#2ecc71', Cancelled:'#e74c3c' };
+                    if (badge) { badge.textContent = status; badge.style.background = colors[status] || '#95a5a6'; }
+                    if (sel) sel.value = status;
+                    showToast(`Order ${status.toLowerCase()}!`, 'success');
+                } else {
+                    showToast(data.message || 'Failed', 'error');
+                }
+            } catch (e) { console.error(e); showToast('Update failed', 'error'); }
         }
 
         async function updateCustomStatus(id) {
@@ -650,13 +777,33 @@
                     body: JSON.stringify({ status })
                 });
                 const data = await res.json();
-                if (data.success) { alert(`Status updated to: ${status}`); loadCustomOrders(); }
-                else alert(data.message || 'Failed');
-            } catch (e) { console.error(e); alert('Update failed'); }
+                if (data.success) {
+                    const badge  = document.getElementById(`status-badge-${id}`);
+                    const colors = { Pending:'#f39c12', Confirmed:'#3498db', Baking:'#e67e22', Completed:'#2ecc71', Cancelled:'#e74c3c' };
+                    if (badge) { badge.textContent = status; badge.style.background = colors[status] || '#95a5a6'; }
+                    showToast(`Status updated to: ${status}`, 'success');
+                } else {
+                    showToast(data.message || 'Failed', 'error');
+                }
+            } catch (e) { console.error(e); showToast('Update failed', 'error'); }
+        }
+
+        // ─── ANALYTICS ──────────────────────────────────────────
+        async function loadAnalytics() {
+            try {
+                const res = await fetch(`${API_URL}/analytics`);
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('analytics-revenue').innerText = `NPR ${data.data.totalRevenue}`;
+                    document.getElementById('analytics-orders').innerText = data.data.totalOrders;
+                    document.getElementById('analytics-low-stock').innerText = data.data.lowStockItems;
+                }
+            } catch (e) { console.error('Error loading analytics:', e); }
         }
 
         // ─── INIT ───────────────────────────────────────────
         window.onload = () => {
+            loadAnalytics();
             loadMenu();
             loadOrders();
             loadMessages();

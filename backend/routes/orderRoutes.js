@@ -1,10 +1,64 @@
-const express = require('express');
-const router  = express.Router();
-const Order   = require('../models/order');
-const User    = require('../models/user');
+const express      = require('express');
+const router       = express.Router();
+const Order        = require('../models/order');
+const CustomOrder  = require('../models/CustomOrder');
+const User         = require('../models/user');
+const Product      = require('../models/product');
+const upload       = require('../middleware/upload');
 const { protect } = require('../middleware/authMiddleware');
 const { sendOrderConfirmationEmail } = require('../utils/emailService');
 const { getTierFromPoints } = require('../utils/loyalty');
+
+// ── POST /api/orders/custom  (Custom Cake Maker submission) ────
+router.post('/custom', upload.single('referenceImage'), async (req, res) => {
+    try {
+        const {
+            customerName, email, phone,
+            orderMode,
+            flavor, size, layers, icing, fillings, extras,
+            occasion, tiers, eventDate, guestCount, colorTheme, venueType, eventDecorations,
+            specialRequest,
+            basePrice, upgradesTotal, finalPrice
+        } = req.body;
+
+        // Basic validation
+        if (!customerName || !email || !phone) {
+            return res.status(400).json({ success: false, message: 'Customer name, email, and phone are required.' });
+        }
+
+        const imageFilename = req.file ? req.file.filename : '';
+
+        const customOrder = new CustomOrder({
+            customerName, email, phone,
+            orderMode: orderMode || 'regular',
+            flavor:     flavor     || 'Not specified',
+            size:       size       || '8"',
+            layers:     layers     || '2',
+            icing:      icing      || 'Not specified',
+            fillings:   fillings   || '',
+            extras:     extras     || '',
+            occasion:   occasion   || '',
+            tiers:      tiers      || '1',
+            eventDate:  eventDate  || '',
+            guestCount: guestCount || '',
+            colorTheme: colorTheme || '',
+            venueType:  venueType  || '',
+            eventDecorations: eventDecorations || '',
+            specialRequest: specialRequest || '',
+            referenceImage: imageFilename,
+            basePrice:      parseFloat(basePrice)     || 0,
+            upgradesTotal:  parseFloat(upgradesTotal)  || 0,
+            finalPrice:     parseFloat(finalPrice)     || 0,
+            status: 'Pending'
+        });
+
+        const saved = await customOrder.save();
+        res.status(201).json({ success: true, data: saved });
+    } catch (error) {
+        console.error('Custom order submission error:', error);
+        res.status(500).json({ success: false, message: error.message || 'Server Error' });
+    }
+});
 
 
 
@@ -15,6 +69,28 @@ router.post('/', protect, async (req, res) => {
         return res.status(400).json({ message: 'No order items' });
 
     try {
+        // Phase 18: Validate stock
+        for (const item of orderItems) {
+            // Find product. Some older items might just have 'name', but we try to match.
+            // Assuming frontend sends product ID in item.product or we find by name
+            let product;
+            if (item.product && item.product.match(/^[0-9a-fA-F]{24}$/)) {
+                product = await Product.findById(item.product);
+            } else {
+                product = await Product.findOne({ name: item.name });
+            }
+
+            if (!product) {
+                return res.status(400).json({ message: `Product ${item.name} not found in database.` });
+            }
+
+            if (product.stock < item.qty) {
+                return res.status(400).json({ message: `Not enough stock for ${product.name}. Only ${product.stock} available.` });
+            }
+            
+            // Assign the correct ObjectId to item.product in case it was missing
+            item.product = product._id;
+        }
         const order = new Order({
             user: req.user._id,
             orderItems,
@@ -26,6 +102,13 @@ router.post('/', protect, async (req, res) => {
         });
 
         const createdOrder = await order.save();
+
+        // Phase 18: Decrement stock
+        for (const item of orderItems) {
+            await Product.findByIdAndUpdate(item.product, {
+                $inc: { stock: -item.qty }
+            });
+        }
 
         // Award loyalty points — unchanged
         try {

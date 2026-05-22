@@ -331,16 +331,28 @@ document.addEventListener('DOMContentLoaded', function() {
                 throw new Error(data.message || 'Registration failed');
             }
 
-            // 6. Success! Save token and redirect
-            localStorage.setItem('cloudbakes_token', data.token);
-            localStorage.setItem('cloudbakes_user', JSON.stringify({
-                _id: data._id,
-                name: data.name,
-                email: data.email,
-                role: data.role,
-                points: data.points,
-                tier: data.tier
-            }));
+            // 6. Success! Save token if available
+            if (data.token) {
+                localStorage.setItem('cloudbakes_token', data.token);
+                localStorage.setItem('cloudbakes_user', JSON.stringify({
+                    _id: data._id,
+                    name: data.name,
+                    email: data.email,
+                    role: data.role,
+                    points: data.points,
+                    tier: data.tier
+                }));
+            } else {
+                // For wholesale, we don't log them in yet. Update the dashboard button.
+                const goToDashboardBtn = document.getElementById('goToDashboard');
+                if (goToDashboardBtn) {
+                    goToDashboardBtn.textContent = 'Back to Home';
+                    goToDashboardBtn.onclick = function(e) {
+                        e.preventDefault();
+                        window.location.href = 'index.html';
+                    };
+                }
+            }
             
             showSuccessModal(data);
 

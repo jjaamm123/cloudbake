@@ -2,23 +2,23 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    email: { type: String, required: true, unique: true, trim: true, maxlength: 100 },
     password: { type: String, required: true },
-    role: { type: String, default: 'customer' },
+    role: { type: String, default: 'customer', trim: true },
     points: { type: Number, default: 0 },
-    tier: { type: String, default: 'Bronze', enum: ['Bronze', 'Silver', 'Gold', 'Platinum', 'bronze', 'silver', 'gold', 'platinum'] },
+    tier: { type: String, default: 'Bronze', trim: true, enum: ['Bronze', 'Silver', 'Gold', 'Platinum', 'bronze', 'silver', 'gold', 'platinum'] },
     createdAt: { type: Date, default: Date.now },
-    type: { type: String, default: 'customer', enum: ['customer', 'wholesale', 'admin'] },
+    type: { type: String, default: 'customer', trim: true, enum: ['customer', 'wholesale', 'admin'] },
     isApprovedWholesale: { type: Boolean, default: false },
 
-    businessName: { type: String },
-    businessType: { type: String },
-    businessPhone: { type: String },
-    taxId: { type: String },
-    monthlyVolume: { type: String },
-    requirements: { type: String },
-    subscription: { type: String }
+    businessName: { type: String, trim: true, maxlength: 100 },
+    businessType: { type: String, trim: true, maxlength: 100 },
+    businessPhone: { type: String, trim: true, maxlength: 20 },
+    taxId: { type: String, trim: true, maxlength: 50 },
+    monthlyVolume: { type: String, trim: true, maxlength: 50 },
+    requirements: { type: String, trim: true, maxlength: 1000 },
+    subscription: { type: String, trim: true, maxlength: 100 }
 });
 
 userSchema.pre('save', async function() {

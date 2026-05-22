@@ -401,8 +401,62 @@ async function loadUserOrders() {
     }
 }
 
+function getTrackerHTML(status) {
+    if (status === 'Cancelled' || status === 'Delivered') return '';
+    
+    let step = 0;
+    if (status === 'Processing') step = 1;
+    else if (status === 'Confirmed') step = 2;
+    else if (status === 'Out for Delivery') step = 3;
+    
+    return `
+        <div class="order-tracker">
+            <div class="tracker-node ${step >= 1 ? (step > 1 ? 'completed' : 'active') : ''}">
+                <div class="tracker-icon">1</div>
+                <span class="tracker-label">Received</span>
+            </div>
+            <div class="tracker-node ${step >= 2 ? (step > 2 ? 'completed' : 'active') : ''}">
+                <div class="tracker-icon">2</div>
+                <span class="tracker-label">Baking</span>
+            </div>
+            <div class="tracker-node ${step >= 3 ? (step > 3 ? 'completed' : 'active') : ''}">
+                <div class="tracker-icon">3</div>
+                <span class="tracker-label">Out for Delivery</span>
+            </div>
+            <div class="tracker-node ${step >= 4 ? 'completed' : ''}">
+                <div class="tracker-icon">4</div>
+                <span class="tracker-label">Delivered</span>
+            </div>
+        </div>
+    `;
+}
+
+function createOrderCard(orderData) {
+    const card = document.createElement('div');
+    card.className = 'order-card';
+    card.innerHTML = `
+        <div class="order-header">
+            <div>
+                <h3>Order</h3>
+                <span class="order-date"></span>
+            </div>
+            <span class="order-status"></span>
+        </div>
+        ${getTrackerHTML(orderData.status)}
+        <div class="order-items"></div>
+        <div class="order-footer">
+            <button class="btn-secondary btn-small">Reorder</button>
+            <div class="order-total">
+                <span>Total:</span>
+                <span></span>
+            </div>
+        </div>
+    `;
+    updateOrderCard(card, orderData);
+    return card;
+}
+
 function updateOrderCard(cardElement, orderData) {
-    // Update existing card with real data
     const header = cardElement.querySelector('.order-header');
     const itemsContainer = cardElement.querySelector('.order-items');
     const footer = cardElement.querySelector('.order-footer');
@@ -412,37 +466,45 @@ function updateOrderCard(cardElement, orderData) {
         const orderDate = header.querySelector('.order-date');
         const orderStatus = header.querySelector('.order-status');
         
-        if (orderNum) orderNum.textContent = `Order #${orderData.id}`;
-        if (orderDate) orderDate.textContent = new Date(orderData.date).toLocaleDateString();
+        if (orderNum) orderNum.textContent = `Order #${orderData._id.substring(0, 8).toUpperCase()}`;
+        if (orderDate) orderDate.textContent = new Date(orderData.createdAt).toLocaleDateString();
         if (orderStatus) {
             orderStatus.textContent = orderData.status;
             orderStatus.className = `order-status ${orderData.status}`;
         }
     }
     
-    // Update order items
-    if (itemsContainer) {
-        itemsContainer.innerHTML = '';
-        orderData.items.forEach(item => {
-            const itemElement = document.createElement('div');
-            itemElement.className = 'order-item';
-            itemElement.innerHTML = `
-                <img src="img/placeholder.jpg" alt="${item.name}">
-                <div>
-                    <h4>${item.name}</h4>
-                    <p>Qty: ${item.quantity} × NPR ${item.price}</p>
-                </div>
-                <span class="item-price">NPR ${(item.quantity * item.price).toFixed(0)}</span>
-            `;
-            itemsContainer.appendChild(itemElement);
-        });
+    // Inject tracker if it's the template card being updated and doesn't have it
+    if (!cardElement.querySelector('.order-tracker') && orderData.status !== 'Cancelled' && orderData.status !== 'Delivered') {
+        const trackerHTML = getTrackerHTML(orderData.status);
+        if (trackerHTML) {
+            header.insertAdjacentHTML('afterend', trackerHTML);
+        }
     }
     
-    // Update total
+    if (itemsContainer) {
+        itemsContainer.innerHTML = '';
+        if (orderData.orderItems) {
+            orderData.orderItems.forEach(item => {
+                const itemElement = document.createElement('div');
+                itemElement.className = 'order-item';
+                itemElement.innerHTML = `
+                    <img src="${item.image || 'img/placeholder.jpg'}" alt="${item.name}">
+                    <div>
+                        <h4>${item.name}</h4>
+                        <p>Qty: ${item.qty} × NPR ${item.price}</p>
+                    </div>
+                    <span class="item-price">NPR ${(item.qty * item.price).toFixed(0)}</span>
+                `;
+                itemsContainer.appendChild(itemElement);
+            });
+        }
+    }
+    
     if (footer) {
         const totalElement = footer.querySelector('.order-total span:last-child');
         if (totalElement) {
-            totalElement.textContent = `NPR ${orderData.total.toFixed(0)}`;
+            totalElement.textContent = `NPR ${orderData.totalPrice.toFixed(0)}`;
         }
     }
 }

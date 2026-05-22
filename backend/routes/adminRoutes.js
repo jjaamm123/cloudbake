@@ -17,9 +17,13 @@ const {
     getAllUsers,
     getAllOrders,
     updateOrderStatus,
+    getAnalytics,
     getCustomOrders,
     updateCustomOrderStatus
 } = require('../controllers/adminController');
+
+// ─── Analytics ───────────────────────────────────────────────
+router.get('/analytics', getAnalytics);
 
 // ─── Wholesale ───────────────────────────────────────────────
 router.get('/wholesale', getWholesaleApps);

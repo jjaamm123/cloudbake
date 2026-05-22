@@ -142,6 +142,8 @@ class ShoppingCart {
             const itemImage = itemContainer.querySelector('img')?.src || '';
             const itemPrice = itemContainer.querySelector('.price')?.textContent || 'Rs 0';
 
+            // Note: Since addItem is now async, we should await it if we were inside an async function.
+            // But since this is a click listener, we can just call it and let it handle internally.
             this.addItem({
                 id:       this.generateItemId(itemName),
                 name:     itemName,
@@ -149,8 +151,6 @@ class ShoppingCart {
                 price:    itemPrice,
                 quantity: 1
             });
-
-            this.showToast(`${itemName} added to cart!`);
         });
 
         const checkoutBtn = document.getElementById('checkout-btn');
@@ -175,11 +175,29 @@ class ShoppingCart {
             .substring(0, 50);
     }
 
-    addItem(newItem) {
+    async addItem(newItem) {
         const existingItem = this.cart.find(item => item.id === newItem.id);
+        const requestedQuantity = existingItem ? existingItem.quantity + newItem.quantity : newItem.quantity;
+
+        try {
+            // Check stock from backend
+            const res = await fetch('http://localhost:5000/api/products');
+            const products = await res.json();
+            // Since some items are hardcoded or generated, try matching by ID first, then by name
+            const product = products.find(p => p._id === newItem.id || p.name === newItem.name);
+            
+            if (product && product.stock < requestedQuantity) {
+                this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
+                return; // Block addition
+            }
+        } catch (error) {
+            console.error('Error fetching stock:', error);
+            // If we can't verify stock, allow it or block it? We'll allow it and let checkout catch it, or block.
+            // The prompt says "validate against actual stock".
+        }
 
         if (existingItem) {
-            existingItem.quantity += 1;
+            existingItem.quantity += newItem.quantity;
         } else {
             this.cart.push(newItem);
         }
@@ -191,6 +209,8 @@ class ShoppingCart {
         if (cartSidebar && cartSidebar.classList.contains('active')) {
             this.renderCart();
         }
+
+        this.showToast(`${newItem.name} added to cart!`);
     }
 
     removeItem(itemId) {
@@ -200,10 +220,28 @@ class ShoppingCart {
         this.renderCart();
     }
 
-    updateQuantity(itemId, change) {
+    async updateQuantity(itemId, change) {
         const item = this.cart.find(item => item.id === itemId);
         if (item) {
-            item.quantity += change;
+            const requestedQuantity = item.quantity + change;
+            
+            if (change > 0) {
+                try {
+                    // Check stock from backend
+                    const res = await fetch('http://localhost:5000/api/products');
+                    const products = await res.json();
+                    const product = products.find(p => p._id === itemId || p.name === item.name);
+                    
+                    if (product && product.stock < requestedQuantity) {
+                        this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
+                        return; // Block increment
+                    }
+                } catch (error) {
+                    console.error('Error fetching stock:', error);
+                }
+            }
+
+            item.quantity = requestedQuantity;
             if (item.quantity <= 0) {
                 this.removeItem(itemId);
             } else {

@@ -430,6 +430,38 @@ const sendPromoBlast = async ({ to, promoCode, discountPercentage, expirationDat
     console.log(`✅ Promo blast email sent to ${to}`);
 };
 
+const sendWholesaleApprovalEmail = async (user) => {
+    const transporter = createTransporter();
+
+    const html = emailWrapper(`
+      <h2 style="margin:0 0 6px; color:#333; font-size:22px;">
+        🎉 Wholesale Account Approved!
+      </h2>
+      <p style="color:#888; margin:0 0 24px; font-size:15px;">
+        Hi <strong style="color:#333;">${user.businessName || user.name}</strong>, great news!
+        Your wholesale application has been reviewed and approved by our team.
+      </p>
+
+      <div style="background:#f0fff4; border-left:4px solid #2ecc71; border-radius:8px;
+                  padding:16px 20px; margin-bottom:20px;">
+        <p style="margin:0; color:#333; font-size:15px; line-height:1.6;">
+          You can now log in to your account and access wholesale pricing and bulk ordering features.
+        </p>
+      </div>
+
+      ${emailButton('Log In to Your Account', `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login.html?type=wholesale`)}
+    `);
+
+    await transporter.sendMail({
+        from:    `"CloudBake Wholesale" <${process.env.EMAIL_USER}>`,
+        to:      user.email,
+        subject: `🎉 Your Wholesale Application is Approved! | CloudBake`,
+        html
+    });
+
+    console.log(`✅ Wholesale approval email sent to ${user.email}`);
+};
+
 module.exports = {
     sendOrderConfirmationEmail,
     sendWelcomeEmail,
@@ -437,5 +469,6 @@ module.exports = {
     sendContactFormEmail,
     sendCustomOrderEmail,
     sendEnquiryReply,
-    sendPromoBlast
+    sendPromoBlast,
+    sendWholesaleApprovalEmail
 };

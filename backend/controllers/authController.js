@@ -57,7 +57,7 @@ const loginUser = async (req, res) => {
 
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password } = req.body;
+        const { name, email, password, type, businessName, businessType, businessPhone, taxId, monthlyVolume, requirements, subscription } = req.body;
 
         if (!name || !email || !password) {
             return res.status(400).json({ message: 'Please add all fields' });
@@ -74,14 +74,42 @@ const registerUser = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        // Create user
-        const user = await User.create({
+        const userData = {
             name,
             email,
-            password: hashedPassword
-        });
+            password: hashedPassword,
+            type: type || 'customer',
+        };
+
+        if (type === 'wholesale') {
+            userData.isApprovedWholesale = false;
+            userData.businessName = businessName;
+            userData.businessType = businessType;
+            userData.businessPhone = businessPhone;
+            userData.taxId = taxId;
+            userData.monthlyVolume = monthlyVolume;
+            userData.requirements = requirements;
+            userData.subscription = subscription;
+        }
+
+        // Create user
+        const user = await User.create(userData);
 
         if (user) {
+            if (type === 'wholesale') {
+                // Return 200 OK without token
+                return res.status(200).json({
+                    success: true,
+                    type: 'wholesale',
+                    message: 'Application submitted for review.',
+                    _id: user.id,
+                    name: user.name,
+                    contactName: user.name,
+                    email: user.email,
+                    points: user.points
+                });
+            }
+
             try {
                 const { sendWelcomeEmail } = require('../utils/emailService');
                 await sendWelcomeEmail({ to: user.email, name: user.name });
@@ -96,6 +124,7 @@ const registerUser = async (req, res) => {
                 role: user.role,
                 points: user.points,
                 tier: user.tier,
+                type: user.type,
                 token: generateToken(user._id)
             });
         } else {

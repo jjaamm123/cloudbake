@@ -1,31 +1,28 @@
-// middleware/upload.js
 const multer = require('multer');
-const path = require('path');
+const cloudinary = require('cloudinary').v2;
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
+require('dotenv').config();
 
-// Configure where and how to save the files
-const storage = multer.diskStorage({
-    destination: function (req, file, cb) {
-        cb(null, 'uploads/'); // Saves files to a folder named "uploads"
-    },
-    filename: function (req, file, cb) {
-        // Renames the file to a timestamp so you don't get naming conflicts
-        cb(null, Date.now() + '-' + Math.round(Math.random() * 1E9) + path.extname(file.originalname)); 
+// 1. Give Cloudinary your credentials
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
+// 2. Tell Multer to send files straight to the Cloudinary 'cloudbake_assets' folder
+const storage = new CloudinaryStorage({
+    cloudinary: cloudinary,
+    params: {
+        folder: 'cloudbake_assets',
+        allowed_formats: ['jpg', 'jpeg', 'png', 'gif', 'webp']
     }
 });
 
-// Security: Only accept image files
-const fileFilter = (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
-        cb(null, true);
-    } else {
-        cb(new Error('Not an image file!'), false);
-    }
-};
-
+// 3. Export the upload middleware with a 5MB size limit
 const upload = multer({ 
     storage: storage,
-    fileFilter: fileFilter,
-    limits: { fileSize: 5 * 1024 * 1024 } // Limits file size to 5MB
+    limits: { fileSize: 5 * 1024 * 1024 } 
 });
 
 module.exports = upload;

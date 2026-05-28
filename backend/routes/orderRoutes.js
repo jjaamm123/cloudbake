@@ -26,7 +26,7 @@ router.post('/custom', upload.single('referenceImage'), async (req, res) => {
             return res.status(400).json({ success: false, message: 'Customer name, email, and phone are required.' });
         }
 
-        const imageFilename = req.file ? req.file.filename : '';
+        const imageFilename = req.file ? req.file.path : '';
 
         const customOrder = new CustomOrder({
             customerName, email, phone,

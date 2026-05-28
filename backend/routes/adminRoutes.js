@@ -36,7 +36,7 @@ router.post('/gallery', upload.single('image'), (req, res) => {
             return res.status(400).json({ success: false, message: 'No image provided' });
         }
 
-        const imageUrl = `/uploads/${req.file.filename}`;
+        const imageUrl = req.file.path;
 
         res.status(201).json({ 
             success: true, 

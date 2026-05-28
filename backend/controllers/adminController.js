@@ -14,7 +14,7 @@ const addMenuItem = async (req, res) => {
     try {
         const productData = { ...req.body };
         if (req.file) {
-            productData.image = `/uploads/${req.file.filename}`;
+            productData.image = req.file.path;
         }
         const newProduct = new Product(productData);
         const savedProduct = await newProduct.save();
@@ -32,9 +32,9 @@ const updateMenuItem = async (req, res) => {
         const updateData = { ...req.body };
         
         if (req.file) {
-            updateData.image = `/uploads/${req.file.filename}`;
+            updateData.image = req.file.path;
             
-            // Delete old image from server
+            // Delete old image from server (only if it was local)
             const existingProduct = await Product.findById(req.params.id);
             if (existingProduct && existingProduct.image && existingProduct.image.startsWith('/uploads/')) {
                 const oldImagePath = path.join(__dirname, '..', 'public', existingProduct.image);

@@ -8,7 +8,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function loadProducts() {
         if (grid) grid.innerHTML = '<p>Loading our delicious menu...</p>';
         try {
-            const res = await fetch('http://localhost:5000/api/products');
+            // FIXED: Using relative path for Vercel
+            const res = await fetch('/api/products');
             allProducts = await res.json();
             renderProducts(allProducts);
         } catch (error) {
@@ -65,9 +66,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             `;
             grid.appendChild(card);
         });
-
-        // Re-attach add-to-cart event listeners for the new dynamic buttons if cartSystem is ready
-        // But usually event delegation handles it in cart.js, so we might not need to do anything here.
     }
 
     // 1. Filter by Category Button

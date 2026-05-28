@@ -1,61 +1,12 @@
-
 const RECOMMENDED_ITEMS = [
-    {
-        id: 'rec-vanilla-cloud-sponge',
-        name: 'Vanilla Cloud Sponge',
-        price: 'Rs 500',
-        image: 'img/vanilla-c.jpg',
-        tag: 'Bestseller'
-    },
-    {
-        id: 'rec-chocolate-fudge-cake',
-        name: 'Chocolate Fudge Cake',
-        price: 'Rs 700',
-        image: 'img/chocolate-fudge.jpg',
-        tag: 'Popular'
-    },
-    {
-        id: 'rec-red-velvet',
-        name: 'Red Velvet Cake',
-        price: 'Rs 1200',
-        image: 'img/red-velvet.jpg',
-        tag: 'Fan Fave'
-    },
-    {
-        id: 'rec-carrot-cake',
-        name: 'Carrot Walnut Cake',
-        price: 'Rs 1500',
-        image: 'img/carrot-cake.jpg',
-        tag: 'Seasonal'
-    },
-    {
-        id: 'rec-fresh-berries',
-        name: 'Berry Cream Tart',
-        price: 'Rs 699',
-        image: 'img/berries.jpg',
-        tag: 'New'
-    },
-    {
-        id: 'rec-lemon-curd-roll',
-        name: 'Lemon Curd Swiss Roll',
-        price: 'Rs 599',
-        image: 'img/lemon.jpg',
-        tag: 'Chef\'s Pick'
-    },
-    {
-        id: 'rec-ganache-brownie',
-        name: 'Ganache Brownie Box',
-        price: 'Rs 699',
-        image: 'img/ganache.jpg',
-        tag: 'Treat'
-    },
-    {
-        id: 'rec-cream-cheese-danish',
-        name: 'Cream Cheese Danish',
-        price: 'Rs 599',
-        image: 'img/cheese.jpg',
-        tag: 'Bakery Fresh'
-    }
+    { id: 'rec-vanilla-cloud-sponge', name: 'Vanilla Cloud Sponge', price: 'Rs 500', image: 'img/vanilla-c.jpg', tag: 'Bestseller' },
+    { id: 'rec-chocolate-fudge-cake', name: 'Chocolate Fudge Cake', price: 'Rs 700', image: 'img/chocolate-fudge.jpg', tag: 'Popular' },
+    { id: 'rec-red-velvet', name: 'Red Velvet Cake', price: 'Rs 1200', image: 'img/red-velvet.jpg', tag: 'Fan Fave' },
+    { id: 'rec-carrot-cake', name: 'Carrot Walnut Cake', price: 'Rs 1500', image: 'img/carrot-cake.jpg', tag: 'Seasonal' },
+    { id: 'rec-fresh-berries', name: 'Berry Cream Tart', price: 'Rs 699', image: 'img/berries.jpg', tag: 'New' },
+    { id: 'rec-lemon-curd-roll', name: 'Lemon Curd Swiss Roll', price: 'Rs 599', image: 'img/lemon.jpg', tag: 'Chef\'s Pick' },
+    { id: 'rec-ganache-brownie', name: 'Ganache Brownie Box', price: 'Rs 699', image: 'img/ganache.jpg', tag: 'Treat' },
+    { id: 'rec-cream-cheese-danish', name: 'Cream Cheese Danish', price: 'Rs 599', image: 'img/cheese.jpg', tag: 'Bakery Fresh' }
 ];
 
 class ShoppingCart {
@@ -142,8 +93,6 @@ class ShoppingCart {
             const itemImage = itemContainer.querySelector('img')?.src || '';
             const itemPrice = itemContainer.querySelector('.price')?.textContent || 'Rs 0';
 
-            // Note: Since addItem is now async, we should await it if we were inside an async function.
-            // But since this is a click listener, we can just call it and let it handle internally.
             this.addItem({
                 id:       this.generateItemId(itemName),
                 name:     itemName,
@@ -180,20 +129,18 @@ class ShoppingCart {
         const requestedQuantity = existingItem ? existingItem.quantity + newItem.quantity : newItem.quantity;
 
         try {
-            // Check stock from backend
-            const res = await fetch('http://localhost:5000/api/products');
+            // FIXED: Using relative path for Vercel
+            const res = await fetch('/api/products');
             const products = await res.json();
-            // Since some items are hardcoded or generated, try matching by ID first, then by name
+            
             const product = products.find(p => p._id === newItem.id || p.name === newItem.name);
             
             if (product && product.stock < requestedQuantity) {
                 this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
-                return; // Block addition
+                return; 
             }
         } catch (error) {
             console.error('Error fetching stock:', error);
-            // If we can't verify stock, allow it or block it? We'll allow it and let checkout catch it, or block.
-            // The prompt says "validate against actual stock".
         }
 
         if (existingItem) {
@@ -227,14 +174,14 @@ class ShoppingCart {
             
             if (change > 0) {
                 try {
-                    // Check stock from backend
-                    const res = await fetch('http://localhost:5000/api/products');
+                    // FIXED: Using relative path for Vercel
+                    const res = await fetch('/api/products');
                     const products = await res.json();
                     const product = products.find(p => p._id === itemId || p.name === item.name);
                     
                     if (product && product.stock < requestedQuantity) {
                         this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
-                        return; // Block increment
+                        return; 
                     }
                 } catch (error) {
                     console.error('Error fetching stock:', error);
@@ -287,8 +234,6 @@ class ShoppingCart {
 
     renderRecommendations() {
         const recs = this.getRecommendations();
-
-        // Remove any old recommendations block
         const old = document.getElementById('cart-recommendations');
         if (old) old.remove();
 
@@ -349,7 +294,6 @@ class ShoppingCart {
         });
     }
 
-
     renderCart() {
         const cartItems  = document.getElementById('cart-items');
         const cartEmpty  = document.getElementById('cart-empty');
@@ -393,7 +337,6 @@ class ShoppingCart {
             this.addCartEventListeners();
         }
 
-        // Always render recommendations after cart items
         this.renderRecommendations();
     }
 

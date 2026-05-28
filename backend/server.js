@@ -16,7 +16,7 @@ dotenv.config();
 connectDB(); 
 
 const app = express();
-
+app.set('trust proxy', 1);
 // FIXED 1: Relaxed Helmet's CSP so it doesn't block Google Fonts and FontAwesome
 app.use(helmet({
     contentSecurityPolicy: false,

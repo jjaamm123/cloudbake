@@ -8,7 +8,7 @@ const productSchema = new mongoose.Schema({
         type: String, 
         required: true,
         trim: true,
-        enum: ['cake', 'cupcake', 'pastry', 'cookie', 'bread', 'donuts', 'breads', 'seasonal'] 
+        enum: ["Cakes", "Pastries", "Donuts", "Breads", "Seasonal"]
     },
     image: { type: String, required: true, trim: true },
     rating: { type: Number, default: 4.5 },

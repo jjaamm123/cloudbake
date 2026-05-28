@@ -367,7 +367,6 @@
 
     <div class="main-content">
 
-        <!-- LIVE ORDERS TAB -->
         <div id="dashboard" class="tab-content active">
             <h2>Business Overview</h2>
             <div class="grid-2" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom: 20px;" id="business-overview">
@@ -389,7 +388,6 @@
             <div id="ordersList"><p>Loading orders...</p></div>
         </div>
 
-        <!-- MENU TAB -->
         <div id="menu" class="tab-content">
             <h2>Inventory & Menu Management</h2>
             <div class="grid-2">
@@ -401,6 +399,17 @@
                         <div class="grid-2" style="gap:10px;margin-top:0;">
                             <div><label>Price (NPR)</label><input type="number" id="itemPrice" required step="1"></div>
                             <div><label>Stock</label><input type="number" id="itemStock" required value="10"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="category">CATEGORY</label>
+                            <select id="category" name="category" required>
+                                <option value="" disabled selected>Select a category...</option>
+                                <option value="Cakes">Cakes</option>
+                                <option value="Pastries">Pastries</option>
+                                <option value="Donuts">Donuts</option>
+                                <option value="Breads">Breads</option>
+                                <option value="Seasonal">Seasonal</option>
+                            </select>
                         </div>
                         <label>Description</label><textarea id="itemDesc" required rows="3"></textarea>
                         <label>Image</label><input type="file" id="itemImage" accept="image/*">
@@ -414,7 +423,6 @@
             </div>
         </div>
 
-        <!-- PROMOTIONS TAB -->
         <div id="promos" class="tab-content">
             <h2>Promotion Management</h2>
             <div class="grid-2">
@@ -448,7 +456,6 @@
             </div>
         </div>
 
-        <!-- USERS TAB -->
         <div id="users" class="tab-content">
             <h2>Registered Users</h2>
             <div class="card">
@@ -459,7 +466,6 @@
             </div>
         </div>
 
-        <!-- WHOLESALE TAB -->
         <div id="wholesale" class="tab-content">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                 <h2 style="margin:0;">Wholesale Applications</h2>
@@ -473,13 +479,11 @@
             <div id="wholesaleList" class="grid-2"><p style="color:#888;">Loading applications...</p></div>
         </div>
 
-        <!-- GALLERY TAB DEPRECATED -->
         <div id="messages" class="tab-content">
             <h2>Customer Enquiries</h2>
             <div id="messageList" class="grid-2"><p>Loading messages...</p></div>
         </div>
 
-        <!-- CUSTOM ORDERS TAB -->
         <div id="customOrders" class="tab-content">
             <h2>Custom Cake Requests</h2>
             <div id="customOrdersList" class="grid-2"><p>Loading custom orders...</p></div>
@@ -521,6 +525,7 @@
             formData.append('price', document.getElementById('itemPrice').value);
             formData.append('stock', document.getElementById('itemStock').value);
             formData.append('description', document.getElementById('itemDesc').value);
+            formData.append('category', document.getElementById('category').value);
             
             const imageFile = document.getElementById('itemImage').files[0];
             if (imageFile) {
@@ -807,7 +812,6 @@
                     div.innerHTML += `
                         <div class="card" id="wholesale-card-${app._id}" style="border-top:4px solid var(--primary);">
 
-                            <!-- Header -->
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
                                 <div>
                                     <h3 style="margin:0 0 4px;font-size:17px;color:var(--dark);">${bizName}</h3>
@@ -816,14 +820,12 @@
                                 <small style="color:#aaa;white-space:nowrap;margin-left:10px;">Applied: ${joined}</small>
                             </div>
 
-                            <!-- Business type pill -->
                             <div style="margin-bottom:12px;">
                                 <span style="background:#f0f0f0;border-radius:20px;padding:3px 10px;font-size:12px;color:#555;font-weight:600;">
                                     🏢 ${bizType}
                                 </span>
                             </div>
 
-                            <!-- Contact details -->
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px;">
                                 <div>
                                     <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Contact Name</div>
@@ -847,13 +849,11 @@
                                 </div>
                             </div>
 
-                            <!-- Requirements -->
                             <div style="background:#fffbf0;border-left:3px solid var(--primary);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#555;margin-bottom:14px;">
                                 <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Special Requirements</div>
                                 <p style="margin:0;line-height:1.5;">${reqs}</p>
                             </div>
 
-                            <!-- Approve button -->
                             <button
                                 class="btn btn-success"
                                 onclick="approveWholesale('${app._id}', '${contactName.replace(/'/g,"\\'")}', '${bizName.replace(/'/g,"\\'")}')">

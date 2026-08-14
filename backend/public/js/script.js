@@ -84,22 +84,26 @@ const slideshowImages = [
 function initSlideshow() {
     const slideshowTrack = document.getElementById('slideshow-track');
     const slideshowDots = document.getElementById('slideshow-dots');
-    
+
+    // Guard: slideshow elements only exist on the home page.
+    // Exit silently on all other pages to prevent null reference errors.
+    if (!slideshowTrack || !slideshowDots) return;
+
     slideshowTrack.innerHTML = '';
     slideshowDots.innerHTML = '';
-    
+
     slideshowImages.forEach((image, index) => {
         const slide = document.createElement('div');
         slide.className = 'slideshow-slide';
         slide.innerHTML = `<img src="${image.url}" alt="${image.alt}">`;
         slideshowTrack.appendChild(slide);
-        
+
         const dot = document.createElement('div');
         dot.className = `slideshow-dot ${index === 0 ? 'active' : ''}`;
         dot.addEventListener('click', () => goToSlide(index));
         slideshowDots.appendChild(dot);
     });
-    
+
     startAutoSlide();
 }
 
@@ -165,21 +169,102 @@ if (slideshowContainer) {
 
 document.addEventListener('DOMContentLoaded', () => {
     initSlideshow();
-    
+    loadCloudFavorites();
+
     window.addEventListener('scroll', () => {
         const navbar = document.querySelector('.navbar');
+        if (!navbar) return; // Guard: navbar may not exist on all pages.
         if (window.scrollY > 50) {
             navbar.style.boxShadow = '0 4px 20px rgba(0, 0, 0, 0.08)';
         } else {
             navbar.style.boxShadow = 'none';
         }
     });
-    
+
     const heroElements = document.querySelectorAll('.hero-content > *');
     heroElements.forEach((element, index) => {
         element.style.animationDelay = `${index * 0.15}s`;
     });
 });
+
+/**
+ * Fetches the top 4 products (by rating) from the backend and renders
+ * them into #favorites-container using the existing .item-card CSS structure.
+ * Works seamlessly in both local dev and Vercel via relative API paths.
+ */
+async function loadCloudFavorites() {
+    const container = document.getElementById('favorites-container');
+    if (!container) return; // Only runs on the home page.
+
+    // --- Skeleton loading state ---
+    container.innerHTML = Array(4).fill(`
+        <div class="item-card" style="opacity:0.4; pointer-events:none;">
+            <div class="item-image" style="background:#e9e9e9; height:200px;"></div>
+            <div class="item-content">
+                <h3 style="background:#e9e9e9; height:1em; width:60%; border-radius:4px;"></h3>
+                <p  style="background:#e9e9e9; height:0.8em; width:80%; border-radius:4px; margin-top:8px;"></p>
+            </div>
+        </div>`).join('');
+
+    try {
+        const res = await fetch('/api/products');
+        if (!res.ok) throw new Error(`API error: ${res.status}`);
+
+        const products = await res.json();
+
+        // Filter to available products, then sort by rating desc, take top 4.
+        const favorites = products
+            .filter(p => p.isAvailable !== false)
+            .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+            .slice(0, 4);
+
+        if (favorites.length === 0) {
+            container.innerHTML = '<p style="text-align:center;color:#888;grid-column:1/-1;">No products available right now. Check back soon!</p>';
+            return;
+        }
+
+        // Badge labels — cycle through if more than one product.
+        const badges = ['Bestseller', 'Top Rated', 'Fan Fave', 'Chef\'s Pick'];
+
+        container.innerHTML = favorites.map((product, i) => {
+            // Resolve image: if the stored value is already a full URL keep it,
+            // otherwise treat it as an /uploads/ filename.
+            const imgSrc = product.image && product.image.startsWith('http')
+                ? product.image
+                : `/uploads/${product.image}`;
+
+            const price   = `Rs ${product.price}`;
+            const badge   = badges[i] || '';
+            const badgeHtml = badge
+                ? `<div class="item-badge">${badge}</div>`
+                : '';
+
+            // data-item is read by cart.js event delegation to name the cart entry.
+            return `
+                <div class="item-card">
+                    <div class="item-image">
+                        <img src="${imgSrc}" alt="${product.name}"
+                             onerror="this.src='img/placeholder.jpg'">
+                        ${badgeHtml}
+                    </div>
+                    <div class="item-content">
+                        <h3>${product.name}</h3>
+                        <p>${product.description}</p>
+                        <div class="item-footer">
+                            <span class="price">${price}</span>
+                            <button class="add-btn" data-item="${product.name}">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+        }).join('');
+
+    } catch (err) {
+        console.error('Cloud Favorites: failed to load products:', err);
+        container.innerHTML = '<p style="text-align:center;color:#888;grid-column:1/-1;">Could not load products. Please refresh the page.</p>';
+    }
+}
 
 
 

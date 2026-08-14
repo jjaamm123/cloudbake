@@ -112,74 +112,8 @@
                 <h2 class="section-title">Cloud Favorites</h2>
                 <p class="section-subtitle">Most loved by our customers</p>
             </div>
-            <div class="items-grid">
-                
-                <div class="item-card">
-                    <div class="item-image">
-                        <img src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" alt="Cloud Cake">
-                        <div class="item-badge">Bestseller</div>
-                    </div>
-                    <div class="item-content">
-                        <h3>Cloud Nine Cake</h3>
-                        <p>Fluffy vanilla sponge with cloud buttercream</p>
-                        <div class="item-footer">
-                            <span class="price">Rs1499</span>
-                            <button class="add-btn" data-item="Cloud Nine Cake">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="item-card">
-                    <div class="item-image">
-                        <img src="img/croissant.jpg" alt="Rainbow Croissant">
-                        <div class="item-badge">New</div>
-                    </div>
-                    <div class="item-content">
-                        <h3>Fresh-Baked Croissant</h3>
-                        <p>Layered pastry with buttery crust</p>
-                        <div class="item-footer">
-                            <span class="price">Rs100 (for 2)</span>
-                            <button class="add-btn" data-item="Fresh-Baked Croissant">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="item-card">
-                    <div class="item-image">
-                        <img src="img/muffins.jpg" alt="Fluffy Muffins">
-                        <div class="item-badge">Bestseller</div>
-                    </div>
-                    <div class="item-content">
-                        <h3>Fluffy Muffins</h3>
-                        <p>Muffins with a fluffy texture and rich homemade flavor</p>
-                        <div class="item-footer">
-                            <span class="price">Rs 180 (for 6)</span>
-                            <button class="add-btn" data-item="Fluffy Muffins">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="item-card">
-                    <div class="item-image">
-                        <img src="img/donuts.jpg" alt="Cloud Donuts">
-                    </div>
-                    <div class="item-content">
-                        <h3>Fresh-Baked Donuts</h3>
-                        <p>Fluffy donuts baked fresh daily</p>
-                        <div class="item-footer">
-                            <span class="price">Rs 150 (for 3)</span>
-                            <button class="add-btn" data-item="Donuts">
-                                <i class="fas fa-plus"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            <div class="items-grid" id="favorites-container">
+                <!-- Dynamically populated from /api/products by script.js -->
             </div>
             <a href="#" class="menu-btn menu-btn-primary menu-btn-large" id="menu-btn"
                         onclick="window.location.href='menu.html'; return false;">

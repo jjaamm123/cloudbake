@@ -27,7 +27,7 @@ const apiLimiter = rateLimit({
     max: 100, // Limit each IP to 100 requests per `window`
     message: 'Too many requests from this IP, please try again after 15 minutes'
 });
-app.use(apiLimiter);
+app.use('/api', apiLimiter);
 
 app.use(cors());
 app.use(express.json()); 

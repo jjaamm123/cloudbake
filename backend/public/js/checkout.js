@@ -220,7 +220,7 @@ class CheckoutManager {
             t + (this.parsePrice(item.price) * item.quantity), 0);
 
         try {
-            const res  = await fetch(`http://localhost:5000/api/promos/validate/${encodeURIComponent(code)}?cartTotal=${subtotal}`);
+            const res  = await fetch(`/api/promos/validate/${encodeURIComponent(code)}?cartTotal=${subtotal}`);
             const data = await res.json();
 
             if (data.valid) {
@@ -312,7 +312,7 @@ class CheckoutManager {
         };
 
         try {
-            const res  = await fetch('http://localhost:5000/api/orders', {
+            const res  = await fetch('/api/orders', {
                 method:  'POST',
                 headers: {
                     'Content-Type':  'application/json',
@@ -332,7 +332,7 @@ class CheckoutManager {
             }
 
             try {
-                const profileRes = await fetch('http://localhost:5000/api/auth/profile', {
+                const profileRes = await fetch('/api/auth/profile', {
                     headers: { 'Authorization': `Bearer ${this.token}` }
                 });
                 if (profileRes.ok) {

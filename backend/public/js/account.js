@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const token = localStorage.getItem('cloudbakes_token');
                 if (!token) return;
                 
-                const response = await fetch('http://localhost:5000/api/orders', {
+                const response = await fetch('/api/orders', {
                     headers: {
                         'Authorization': `Bearer ${token}`
                     }
@@ -298,7 +298,7 @@ async function initializeAccountData() {
         document.getElementById('rewards-points').textContent = userData.points || 0;
         
         // 2. Fetch detailed account data from backend
-        const response = await fetch(`http://localhost:5000/api/auth/profile?email=${encodeURIComponent(userData.email)}`, {
+        const response = await fetch(`/api/auth/profile?email=${encodeURIComponent(userData.email)}`, {
             headers: {
                 'Authorization': `Bearer ${token}`
             }
@@ -363,7 +363,7 @@ async function loadUserOrders() {
         const token = localStorage.getItem('cloudbakes_token');
         if (!token) return;
         
-        const response = await fetch('http://localhost:5000/api/orders', {
+        const response = await fetch('/api/orders', {
             headers: {
                 'Authorization': `Bearer ${token}`
             }

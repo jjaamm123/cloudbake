@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
 
-    const API   = 'http://localhost:5000/api';
+    const API   = '/api';
     const token = localStorage.getItem('cloudbakes_token');
 
     const userData = safeParseJSON(localStorage.getItem('cloudbakes_user'))

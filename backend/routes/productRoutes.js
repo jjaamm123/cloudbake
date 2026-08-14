@@ -1,18 +1,16 @@
 const express = require('express');
 const router = express.Router();
-const Product = require('../models/product');
+const { getAllProducts, searchProducts } = require('../controllers/productController');
+
+// @desc    AI-powered semantic product search (with regex fallback)
+// @route   GET /api/products/search?q=...
+// @access  Public
+// IMPORTANT: Must be defined BEFORE the '/' route so Express matches it first
+router.get('/search', searchProducts);
 
 // @desc    Fetch all products
 // @route   GET /api/products
 // @access  Public
-router.get('/', async (req, res) => {
-    try {
-        const products = await Product.find({});
-        res.json(products);
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Server Error' });
-    }
-});
+router.get('/', getAllProducts);
 
 module.exports = router;

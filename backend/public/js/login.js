@@ -10,7 +10,7 @@ const goHomeBtn = document.getElementById('goHomeBtn');
 const toast = document.getElementById('toast');
 
 // API Configuration
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = '/api';
 const AUTH_ENDPOINTS = {
     LOGIN: `${API_BASE_URL}/auth/login`,
     REGISTER: `${API_BASE_URL}/auth/register`,

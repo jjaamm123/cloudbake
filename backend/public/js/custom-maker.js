@@ -918,7 +918,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (spImgInput && spImgInput.files[0]) fd.append('referenceImage', spImgInput.files[0]);
             }
 
-            const API_BASE = 'http://localhost:5000/api';
+            const API_BASE = '/api';
             const res = await fetch(`${API_BASE}/orders/custom`, {
                 method: 'POST',
                 body: fd

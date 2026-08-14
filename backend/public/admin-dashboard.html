@@ -491,8 +491,8 @@
     </div>
 
     <script>
-        const API_URL = 'http://localhost:5000/api/admin';
-        const PUBLIC_API_URL = 'http://localhost:5000/api/products';
+        const API_URL = '/api/admin';
+        const PUBLIC_API_URL = '/api/products';
 
         function showToast(msg, type='success') {
             const div = document.createElement('div');
@@ -1067,7 +1067,7 @@
                     if (order.referenceImage) {
                         const imgSrc = order.referenceImage.startsWith('http')
                             ? order.referenceImage
-                            : `http://localhost:5000/uploads/${order.referenceImage}`;
+                            : `/uploads/${order.referenceImage}`;
                         imageSection = `
                             <div style="margin:10px 0;">
                                 <a href="${imgSrc}" target="_blank" style="

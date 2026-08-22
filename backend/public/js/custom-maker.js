@@ -324,6 +324,7 @@ document.addEventListener('DOMContentLoaded', function () {
         submitBtn.style.display = currentStep === max  ? 'flex' : 'none';
 
         document.querySelector('.custom-options').scrollTop = 0;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function updateProgressSteps() {

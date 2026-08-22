@@ -171,6 +171,10 @@ document.addEventListener('DOMContentLoaded', () => {
     initSlideshow();
     loadCloudFavorites();
 
+    // ── Feature 2A: Auto-scroll to top on every page load ─────────────────
+    // Ensures the browser never lands mid-page when navigating between pages.
+    window.scrollTo(0, 0);
+
     window.addEventListener('scroll', () => {
         const navbar = document.querySelector('.navbar');
         if (!navbar) return; // Guard: navbar may not exist on all pages.
@@ -179,7 +183,27 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             navbar.style.boxShadow = 'none';
         }
+
+        // ── Feature 2B: Scroll-to-Top FAB show / hide ──────────────────────
+        // The FAB element only exists on pages that include it (e.g. menu.html).
+        // This guard keeps the scroll listener lightweight on all other pages.
+        const fab = document.getElementById('scroll-top-fab');
+        if (fab) {
+            if (window.scrollY > 300) {
+                fab.classList.add('fab--visible');
+            } else {
+                fab.classList.remove('fab--visible');
+            }
+        }
     });
+
+    // ── Feature 2B: FAB click handler ─────────────────────────────────────
+    const fab = document.getElementById('scroll-top-fab');
+    if (fab) {
+        fab.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
 
     const heroElements = document.querySelectorAll('.hero-content > *');
     heroElements.forEach((element, index) => {

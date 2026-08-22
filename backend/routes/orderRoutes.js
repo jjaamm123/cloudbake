@@ -72,10 +72,8 @@ router.post('/', protect, async (req, res) => {
 
     try {
         await connectDB();
-        // Phase 18: Validate stock
+        // Validate stock per item, using the correct stock field based on variant
         for (const item of orderItems) {
-            // Find product. Some older items might just have 'name', but we try to match.
-            // Assuming frontend sends product ID in item.product or we find by name
             let product;
             if (item.product && item.product.match(/^[0-9a-fA-F]{24}$/)) {
                 product = await Product.findById(item.product);
@@ -87,10 +85,22 @@ router.post('/', protect, async (req, res) => {
                 return res.status(400).json({ message: `Product ${item.name} not found in database.` });
             }
 
-            if (product.stock < item.qty) {
-                return res.status(400).json({ message: `Not enough stock for ${product.name}. Only ${product.stock} available.` });
+            // Select the correct available stock based on the variant sent from the cart
+            let availableStock;
+            if (item.variant === 'piece') {
+                availableStock = product.pieceStock;
+            } else if (item.variant === 'whole') {
+                availableStock = product.wholeStock;
+            } else {
+                availableStock = product.stock; // legacy fallback
             }
-            
+
+            if (availableStock < item.qty) {
+                return res.status(400).json({
+                    message: `Not enough stock for ${product.name}${item.variant ? ` (${item.variant})` : ''}. Only ${availableStock} available.`
+                });
+            }
+
             // Assign the correct ObjectId to item.product in case it was missing
             item.product = product._id;
         }
@@ -106,10 +116,18 @@ router.post('/', protect, async (req, res) => {
 
         const createdOrder = await order.save();
 
-        // Phase 18: Decrement stock
+        // Decrement the correct stock field based on the item's variant
         for (const item of orderItems) {
+            let stockField;
+            if (item.variant === 'piece') {
+                stockField = 'pieceStock';
+            } else if (item.variant === 'whole') {
+                stockField = 'wholeStock';
+            } else {
+                stockField = 'stock'; // legacy fallback
+            }
             await Product.findByIdAndUpdate(item.product, {
-                $inc: { stock: -item.qty }
+                $inc: { [stockField]: -item.qty }
             });
         }
 

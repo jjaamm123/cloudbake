@@ -1,11 +1,13 @@
 const mongoose = require('mongoose');
 
 const orderItemSchema = new mongoose.Schema({
-    name:    { type: String,  required: true },
-    qty:     { type: Number,  required: true, default: 1 },
-    image:   { type: String,  default: '' },
-    price:   { type: Number,  required: true },
-    product: { type: String,  default: '' }   // item id / slug from cart
+    name:    { type: String, required: true },
+    qty:     { type: Number, required: true, default: 1 },
+    image:   { type: String, default: '' },
+    price:   { type: Number, required: true },
+    product: { type: String, default: '' },   // MongoDB _id of the product
+    // 'piece' | 'whole' | '' (empty = legacy item, deduct from stock field)
+    variant: { type: String, default: '' },
 }, { _id: false });
 
 const shippingAddressSchema = new mongoose.Schema({

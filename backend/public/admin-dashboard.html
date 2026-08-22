@@ -397,8 +397,34 @@
                         <input type="hidden" id="editItemId">
                         <label>Item Name</label><input type="text" id="itemName" required>
                         <div class="grid-2" style="gap:10px;margin-top:0;">
-                            <div><label>Price (NPR)</label><input type="number" id="itemPrice" required step="1"></div>
-                            <div><label>Stock</label><input type="number" id="itemStock" required value="10"></div>
+                            <div><label>Price (NPR) <small style="color:#aaa;">(legacy)</small></label><input type="number" id="itemPrice" step="1" placeholder="0"></div>
+                            <div><label>Stock <small style="color:#aaa;">(legacy)</small></label><input type="number" id="itemStock" value="0"></div>
+                        </div>
+                        <!-- ── Selling Options ─────────────────────────────── -->
+                        <div style="border:1px solid #e8ecef;border-radius:8px;padding:12px;margin-top:8px;">
+                            <p style="margin:0 0 10px;font-weight:600;font-size:13px;">Selling Options</p>
+
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;">
+                                <input type="checkbox" id="sellAsPiece" onchange="document.getElementById('pieceFields').style.display=this.checked?'block':'none'">
+                                <span>Sell as <strong>Piece</strong></span>
+                            </label>
+                            <div id="pieceFields" style="display:none;margin-left:24px;">
+                                <div class="grid-2" style="gap:10px;">
+                                    <div><label>Piece Price (NPR)</label><input type="number" id="piecePrice" step="1" placeholder="0"></div>
+                                    <div><label>Piece Stock</label><input type="number" id="pieceStock" placeholder="0"></div>
+                                </div>
+                            </div>
+
+                            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;margin-bottom:6px;">
+                                <input type="checkbox" id="sellAsWhole" onchange="document.getElementById('wholeFields').style.display=this.checked?'block':'none'">
+                                <span>Sell as <strong>Whole Cake</strong></span>
+                            </label>
+                            <div id="wholeFields" style="display:none;margin-left:24px;">
+                                <div class="grid-2" style="gap:10px;">
+                                    <div><label>Whole Price (NPR)</label><input type="number" id="wholePrice" step="1" placeholder="0"></div>
+                                    <div><label>Whole Stock</label><input type="number" id="wholeStock" placeholder="0"></div>
+                                </div>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="category">CATEGORY</label>
@@ -521,12 +547,22 @@
             e.preventDefault();
             const editId = document.getElementById('editItemId').value;
             const formData = new FormData();
-            formData.append('name', document.getElementById('itemName').value);
-            formData.append('price', document.getElementById('itemPrice').value);
-            formData.append('stock', document.getElementById('itemStock').value);
+            formData.append('name',        document.getElementById('itemName').value);
+            formData.append('price',       document.getElementById('itemPrice').value || 0);
+            formData.append('stock',       document.getElementById('itemStock').value || 0);
             formData.append('description', document.getElementById('itemDesc').value);
-            formData.append('category', document.getElementById('category').value);
-            
+            formData.append('category',    document.getElementById('category').value);
+
+            // ── Piece / Whole selling options ─────────────────────────────
+            const sellAsPiece = document.getElementById('sellAsPiece').checked;
+            const sellAsWhole = document.getElementById('sellAsWhole').checked;
+            formData.append('sellAsPiece', sellAsPiece);
+            formData.append('piecePrice',  sellAsPiece ? (document.getElementById('piecePrice').value || 0) : 0);
+            formData.append('pieceStock',  sellAsPiece ? (document.getElementById('pieceStock').value || 0) : 0);
+            formData.append('sellAsWhole', sellAsWhole);
+            formData.append('wholePrice',  sellAsWhole ? (document.getElementById('wholePrice').value || 0) : 0);
+            formData.append('wholeStock',  sellAsWhole ? (document.getElementById('wholeStock').value || 0) : 0);
+
             const imageFile = document.getElementById('itemImage').files[0];
             if (imageFile) {
                 formData.append('image', imageFile);
@@ -571,13 +607,37 @@
                             </div>
                         </div>
                         <div id="view-${item._id}">
-                            <small>Price: NPR ${item.price} · Stock: ${item.stock || 0}</small>
+                            <small>
+                                ${item.sellAsPiece ? `🍰 Piece: NPR ${item.piecePrice} (${item.pieceStock} left)` : ''}
+                                ${item.sellAsPiece && item.sellAsWhole ? ' · ' : ''}
+                                ${item.sellAsWhole ? `🎂 Whole: NPR ${item.wholePrice} (${item.wholeStock} left)` : ''}
+                                ${!item.sellAsPiece && !item.sellAsWhole ? `Price: NPR ${item.price} · Stock: ${item.stock || 0}` : ''}
+                            </small>
                         </div>
                         <div id="edit-${item._id}" style="display:none;margin-top:8px;">
-                            <div style="display:flex;gap:8px;align-items:flex-end;">
+                            <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#666;">Legacy</p>
+                            <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:8px;">
                                 <div style="flex:1;"><label style="font-size:12px;">Price</label><input type="number" id="price-${item._id}" value="${item.price}" style="padding:6px;"></div>
                                 <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="stock-${item._id}" value="${item.stock || 0}" style="padding:6px;"></div>
-                                <div style="flex:1;"><label style="font-size:12px;">Image</label><input type="file" id="image-${item._id}" accept="image/*" style="padding:4px; font-size:11px;"></div>
+                            </div>
+                            <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#666;">Piece Option</p>
+                            <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+                                <label style="font-size:12px;display:flex;gap:4px;align-items:center;">
+                                    <input type="checkbox" id="sellAsPiece-${item._id}" ${item.sellAsPiece ? 'checked' : ''}> Enable
+                                </label>
+                                <div style="flex:1;"><label style="font-size:12px;">Price</label><input type="number" id="piecePrice-${item._id}" value="${item.piecePrice || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="pieceStock-${item._id}" value="${item.pieceStock || 0}" style="padding:6px;"></div>
+                            </div>
+                            <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#666;">Whole Option</p>
+                            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                                <label style="font-size:12px;display:flex;gap:4px;align-items:center;">
+                                    <input type="checkbox" id="sellAsWhole-${item._id}" ${item.sellAsWhole ? 'checked' : ''}> Enable
+                                </label>
+                                <div style="flex:1;"><label style="font-size:12px;">Price</label><input type="number" id="wholePrice-${item._id}" value="${item.wholePrice || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="wholeStock-${item._id}" value="${item.wholeStock || 0}" style="padding:6px;"></div>
+                            </div>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <div style="flex:1;"><label style="font-size:12px;">Image</label><input type="file" id="image-${item._id}" accept="image/*" style="padding:4px;font-size:11px;"></div>
                                 <button class="btn btn-small btn-success" onclick="saveItemEdit('${item._id}')">Save</button>
                                 <button class="btn btn-small" onclick="toggleEditItem('${item._id}')" style="background:#95a5a6;">Cancel</button>
                             </div>
@@ -599,7 +659,17 @@
             const formData = new FormData();
             formData.append('price', Number(document.getElementById(`price-${id}`).value));
             formData.append('stock', Number(document.getElementById(`stock-${id}`).value));
-            
+
+            // ── Piece / Whole option fields ────────────────────────────────
+            const sellAsPiece = document.getElementById(`sellAsPiece-${id}`).checked;
+            const sellAsWhole = document.getElementById(`sellAsWhole-${id}`).checked;
+            formData.append('sellAsPiece', sellAsPiece);
+            formData.append('piecePrice',  Number(document.getElementById(`piecePrice-${id}`).value) || 0);
+            formData.append('pieceStock',  Number(document.getElementById(`pieceStock-${id}`).value) || 0);
+            formData.append('sellAsWhole', sellAsWhole);
+            formData.append('wholePrice',  Number(document.getElementById(`wholePrice-${id}`).value) || 0);
+            formData.append('wholeStock',  Number(document.getElementById(`wholeStock-${id}`).value) || 0);
+
             const imageFile = document.getElementById(`image-${id}`).files[0];
             if (imageFile) {
                 formData.append('image', imageFile);

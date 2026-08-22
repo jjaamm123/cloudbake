@@ -125,19 +125,30 @@ class ShoppingCart {
     }
 
     async addItem(newItem) {
-        const existingItem = this.cart.find(item => item.id === newItem.id);
+        // Match on id + variant so "Cake (Piece)" and "Cake (Whole)" are separate cart entries
+        const existingItem = this.cart.find(item => item.id === newItem.id && item.variant === (newItem.variant || ''));
         const requestedQuantity = existingItem ? existingItem.quantity + newItem.quantity : newItem.quantity;
 
         try {
-            // FIXED: Using relative path for Vercel
             const res = await fetch('/api/products');
             const products = await res.json();
-            
             const product = products.find(p => p._id === newItem.id || p.name === newItem.name);
-            
-            if (product && product.stock < requestedQuantity) {
-                this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
-                return; 
+
+            if (product) {
+                // Select the correct stock field based on the item's variant
+                let availableStock;
+                if (newItem.variant === 'piece') {
+                    availableStock = product.pieceStock;
+                } else if (newItem.variant === 'whole') {
+                    availableStock = product.wholeStock;
+                } else {
+                    availableStock = product.stock; // legacy fallback
+                }
+
+                if (availableStock !== undefined && availableStock < requestedQuantity) {
+                    this.showToast(`Sorry, only ${availableStock} available in stock!`, 'error');
+                    return;
+                }
             }
         } catch (error) {
             console.error('Error fetching stock:', error);
@@ -146,7 +157,7 @@ class ShoppingCart {
         if (existingItem) {
             existingItem.quantity += newItem.quantity;
         } else {
-            this.cart.push(newItem);
+            this.cart.push({ ...newItem, variant: newItem.variant || '' });
         }
 
         this.saveCart();
@@ -174,14 +185,25 @@ class ShoppingCart {
             
             if (change > 0) {
                 try {
-                    // FIXED: Using relative path for Vercel
                     const res = await fetch('/api/products');
                     const products = await res.json();
                     const product = products.find(p => p._id === itemId || p.name === item.name);
-                    
-                    if (product && product.stock < requestedQuantity) {
-                        this.showToast(`Sorry, only ${product.stock} available in stock!`, 'error');
-                        return; 
+
+                    if (product) {
+                        // Select the correct stock field based on the cart item's variant
+                        let availableStock;
+                        if (item.variant === 'piece') {
+                            availableStock = product.pieceStock;
+                        } else if (item.variant === 'whole') {
+                            availableStock = product.wholeStock;
+                        } else {
+                            availableStock = product.stock;
+                        }
+
+                        if (availableStock !== undefined && availableStock < requestedQuantity) {
+                            this.showToast(`Sorry, only ${availableStock} available in stock!`, 'error');
+                            return;
+                        }
                     }
                 } catch (error) {
                     console.error('Error fetching stock:', error);
@@ -312,6 +334,9 @@ class ShoppingCart {
             cartItems.style.display  = 'block';
 
             this.cart.forEach(item => {
+                const variantLabel = item.variant === 'piece' ? '🍰 Piece'
+                                   : item.variant === 'whole' ? '🎂 Whole Cake'
+                                   : '';
                 const itemElement = document.createElement('div');
                 itemElement.className = 'cart-item';
                 itemElement.innerHTML = `
@@ -321,6 +346,7 @@ class ShoppingCart {
                     </div>
                     <div class="cart-item-details">
                         <div class="cart-item-title">${item.name}</div>
+                        ${variantLabel ? `<div style="font-size:11px;color:#888;margin-top:1px;">${variantLabel}</div>` : ''}
                         <div class="cart-item-price">${item.price}</div>
                         <div class="cart-item-controls">
                             <button class="quantity-btn decrease" data-id="${item.id}"><i class="fas fa-minus"></i></button>

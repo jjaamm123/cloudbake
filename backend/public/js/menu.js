@@ -143,14 +143,74 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         products.forEach(item => {
-            const isOutOfStock = item.stock === 0;
-            const stockBadge = isOutOfStock
-                ? `<span class="stock-badge out-of-stock" style="background: #e74c3c; color: white; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-top: 5px; display: inline-block;">Sold Out</span>`
-                : (item.stock > 0 ? `<span class="stock-badge" style="background: #f1c40f; color: #333; padding: 2px 8px; border-radius: 12px; font-size: 12px; margin-top: 5px; display: inline-block;">Only ${item.stock} left!</span>` : '');
+            const hasPiece = item.sellAsPiece && item.pieceStock > 0;
+            const hasWhole = item.sellAsWhole && item.wholeStock > 0;
+            const hasOptions = hasPiece || hasWhole;
 
-            const cardOpacity = isOutOfStock ? '0.6' : '1';
-            const buttonDisabled = isOutOfStock ? 'disabled style="background: #ccc; cursor: not-allowed;"' : '';
-            const buttonText = isOutOfStock ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
+            // ── Determine default variant, price, and stock ───────────────
+            let defaultVariant, defaultPrice, defaultStock;
+            if (hasPiece && hasWhole) {
+                defaultVariant = 'piece';
+                defaultPrice   = item.piecePrice;
+                defaultStock   = item.pieceStock;
+            } else if (hasPiece) {
+                defaultVariant = 'piece';
+                defaultPrice   = item.piecePrice;
+                defaultStock   = item.pieceStock;
+            } else if (hasWhole) {
+                defaultVariant = 'whole';
+                defaultPrice   = item.wholePrice;
+                defaultStock   = item.wholeStock;
+            } else {
+                // Legacy product — use flat price/stock
+                defaultVariant = '';
+                defaultPrice   = item.price;
+                defaultStock   = item.stock;
+            }
+
+            const isOutOfStock = defaultStock === 0 && !hasOptions;
+            const cardOpacity  = isOutOfStock ? '0.6' : '1';
+
+            // ── Stock badge (for legacy single-price items only) ──────────
+            const stockBadge = (!hasOptions && item.stock > 0)
+                ? `<span class="stock-badge" style="background:#f1c40f;color:#333;padding:2px 8px;border-radius:12px;font-size:12px;margin-top:5px;display:inline-block;">Only ${item.stock} left!</span>`
+                : (!hasOptions && item.stock === 0)
+                    ? `<span class="stock-badge out-of-stock" style="background:#e74c3c;color:white;padding:2px 8px;border-radius:12px;font-size:12px;margin-top:5px;display:inline-block;">Sold Out</span>`
+                    : '';
+
+            // ── Build quantity <option> list ──────────────────────────────
+            const buildQtyOptions = (max) => {
+                if (!max || max <= 0) return '<option value="0" disabled>Out of stock</option>';
+                return Array.from({ length: Math.min(max, 20) }, (_, i) =>
+                    `<option value="${i + 1}">${i + 1}</option>`
+                ).join('');
+            };
+
+            // ── Variant selector (only shown when both options active) ─────
+            const variantSelectHtml = (hasPiece && hasWhole) ? `
+                <select class="variant-select" data-id="${item._id}"
+                        data-piece-price="${item.piecePrice}" data-piece-stock="${item.pieceStock}"
+                        data-whole-price="${item.wholePrice}" data-whole-stock="${item.wholeStock}"
+                        style="width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;cursor:pointer;">
+                    <option value="piece">🍰 Piece — Rs ${item.piecePrice}</option>
+                    <option value="whole">🎂 Whole Cake — Rs ${item.wholePrice}</option>
+                </select>` : '';
+
+            // ── Price display ─────────────────────────────────────────────
+            const priceHtml = (hasPiece && hasWhole)
+                ? `<span class="price item-price-display" data-id="${item._id}">Rs ${item.piecePrice}</span>`
+                : `<span class="price">Rs ${defaultPrice}</span>`;
+
+            // ── Quantity selector ─────────────────────────────────────────
+            const qtyHtml = hasOptions ? `
+                <select class="qty-select" data-id="${item._id}"
+                        style="width:64px;padding:6px 4px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
+                    ${buildQtyOptions(defaultStock)}
+                </select>` : '';
+
+            // ── Add button ────────────────────────────────────────────────
+            const btnDisabled = (isOutOfStock && !hasOptions) ? 'disabled style="background:#ccc;cursor:not-allowed;"' : '';
+            const btnText     = (isOutOfStock && !hasOptions) ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
 
             const card = document.createElement('div');
             card.className = 'menu-item';
@@ -166,22 +226,75 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <h3>${item.name}</h3>
                     <p>${item.description}</p>
                     ${stockBadge}
-                    <div class="item-footer" style="margin-top: 15px;">
-                        <span class="price">Rs ${item.price}</span>
-                        <button class="add-btn"
-                            data-id="${item._id}"
-                            data-name="${item.name}"
-                            data-price="${item.price}"
-                            data-image="${item.image}"
-                            ${buttonDisabled}>
-                            ${buttonText}
-                        </button>
+                    ${variantSelectHtml}
+                    <div class="item-footer" style="margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${priceHtml}
+                        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+                            ${qtyHtml}
+                            <button class="add-btn"
+                                data-id="${item._id}"
+                                data-name="${item.name}"
+                                data-image="${item.image}"
+                                data-legacy-price="${item.price}"
+                                data-variant="${defaultVariant}"
+                                data-price="${defaultPrice}"
+                                ${btnDisabled}>
+                                ${btnText}
+                            </button>
+                        </div>
                     </div>
                 </div>
             `;
+
+            // ── Wire up variant dropdown change ───────────────────────────
+            const variantSel = card.querySelector('.variant-select');
+            const qtySelect  = card.querySelector('.qty-select');
+            const priceEl    = card.querySelector('.item-price-display');
+            const addBtn     = card.querySelector('.add-btn');
+
+            if (variantSel) {
+                variantSel.addEventListener('change', () => {
+                    const v          = variantSel.value;
+                    const newPrice   = v === 'piece' ? item.piecePrice : item.wholePrice;
+                    const newStock   = v === 'piece' ? item.pieceStock : item.wholeStock;
+
+                    if (priceEl) priceEl.textContent = `Rs ${newPrice}`;
+                    addBtn.dataset.price   = newPrice;
+                    addBtn.dataset.variant = v;
+
+                    if (qtySelect) {
+                        const prevQty = qtySelect.value;
+                        qtySelect.innerHTML = buildQtyOptions(newStock);
+                        // Restore previous qty if still within new max
+                        if (prevQty <= newStock) qtySelect.value = prevQty;
+                    }
+                });
+            }
+
+            // ── Wire up Add button ────────────────────────────────────────
+            addBtn.addEventListener('click', () => {
+                if (addBtn.disabled) return;
+
+                const qty     = qtySelect ? parseInt(qtySelect.value, 10) : 1;
+                const price   = addBtn.dataset.price;
+                const variant = addBtn.dataset.variant;
+                const label   = variant === 'piece' ? ' (Piece)' : variant === 'whole' ? ' (Whole)' : '';
+
+                if (!window.cartSystem) return;
+                window.cartSystem.addItem({
+                    id:       item._id,
+                    name:     item.name + label,
+                    image:    item.image,
+                    price:    `Rs ${price}`,
+                    quantity: qty,
+                    variant:  variant,
+                });
+            });
+
             grid.appendChild(card);
         });
     }
+
 
     // ─────────────────────────────────────────────────────────────────────
     // AI SEARCH

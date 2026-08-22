@@ -1,11 +1,17 @@
 // controllers/productController.js
 const Product = require('../models/product');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const connectDB = require('../config/db');
 
 // ─── GET ALL PRODUCTS ─────────────────────────────────────────────────────────
 
 const getAllProducts = async (req, res) => {
     try {
+        // Guarantee the DB is ready before querying.
+        // connectDB() is idempotent: warm Lambdas return immediately, cold starts
+        // await the cached Promise, and concurrent requests share the same Promise.
+        await connectDB();
+
         const products = await Product.find({});
         // Cache at Vercel's edge for 1 hour; serve stale for up to 24 h while
         // the edge silently revalidates in the background (stale-while-revalidate).
@@ -14,6 +20,15 @@ const getAllProducts = async (req, res) => {
         res.json(products);
     } catch (error) {
         console.error('getAllProducts error:', error);
+        // Surface DB connection failures as 503 so clients/monitors can distinguish
+        // them from generic 500 application errors.
+        if (
+            error.name === 'MongoNetworkError' ||
+            error.name === 'MongooseServerSelectionError' ||
+            (error.name === 'MongooseError' && error.message.includes('timed out'))
+        ) {
+            return res.status(503).json({ message: 'Service Unavailable: Database connection failed' });
+        }
         res.status(500).json({ message: 'Server Error' });
     }
 };
@@ -100,6 +115,14 @@ Rules:
  * @access  Public
  */
 const searchProducts = async (req, res) => {
+    // Guarantee the DB is ready before any query branch runs.
+    try {
+        await connectDB();
+    } catch (error) {
+        console.error('searchProducts – DB connection error:', error);
+        return res.status(503).json({ message: 'Service Unavailable: Database connection failed' });
+    }
+
     const query = (req.query.q || '').trim();
 
     // Empty query → return all available products

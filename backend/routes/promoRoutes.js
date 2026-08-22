@@ -1,10 +1,12 @@
 const express = require('express');
 const router  = express.Router();
 const Promo   = require('../models/Promo');
+const connectDB = require('../config/db');
 
 // GET /api/promos/validate/:code?cartTotal=1000
 router.get('/validate/:code', async (req, res) => {
     try {
+        await connectDB();
         const code      = req.params.code.toUpperCase().trim();
         const cartTotal = parseFloat(req.query.cartTotal) || 0;
 

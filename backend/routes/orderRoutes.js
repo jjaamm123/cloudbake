@@ -8,10 +8,12 @@ const upload       = require('../middleware/upload');
 const { protect } = require('../middleware/authMiddleware');
 const { sendOrderConfirmationEmail } = require('../utils/emailService');
 const { getTierFromPoints } = require('../utils/loyalty');
+const connectDB    = require('../config/db');
 
 // ── POST /api/orders/custom  (Custom Cake Maker submission) ────
 router.post('/custom', upload.single('referenceImage'), async (req, res) => {
     try {
+        await connectDB();
         const {
             customerName, email, phone,
             orderMode,
@@ -69,6 +71,7 @@ router.post('/', protect, async (req, res) => {
         return res.status(400).json({ message: 'No order items' });
 
     try {
+        await connectDB();
         // Phase 18: Validate stock
         for (const item of orderItems) {
             // Find product. Some older items might just have 'name', but we try to match.
@@ -156,6 +159,7 @@ router.post('/', protect, async (req, res) => {
 
 router.get('/', protect, async (req, res) => {
     try {
+        await connectDB();
         const orders = await Order.find({ user: req.user._id })
             .sort({ createdAt: -1 });
 
@@ -168,6 +172,7 @@ router.get('/', protect, async (req, res) => {
 
 router.get('/:id', protect, async (req, res) => {
     try {
+        await connectDB();
         const order = await Order.findById(req.params.id)
             .populate('user', 'name email');
 
@@ -183,6 +188,7 @@ router.get('/:id', protect, async (req, res) => {
 router.put('/:id/status', protect, async (req, res) => {
     const { status } = req.body;
     try {
+        await connectDB();
         const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ message: 'Order not found' });
 

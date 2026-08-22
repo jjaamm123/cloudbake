@@ -1,7 +1,8 @@
 const express = require('express');
 const router  = express.Router();
 // 1. Remove the email service and import the database model instead
-const Message = require('../models/Message'); 
+const Message = require('../models/Message');
+const connectDB = require('../config/db');
 
 router.post('/', async (req, res) => {
     const { name, email, subject, message } = req.body;
@@ -18,6 +19,7 @@ router.post('/', async (req, res) => {
     }
 
     try {
+        await connectDB();
         // 2. Create a new message document
         const newMessage = new Message({
             name,

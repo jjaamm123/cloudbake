@@ -7,11 +7,13 @@ const Order   = require('../models/order');
 const CustomOrder = require('../models/CustomOrder');
 const { sendEnquiryReply, sendPromoBlast } = require('../utils/emailService');
 const { getTierFromPoints } = require('../utils/loyalty');
+const connectDB = require('../config/db');
 
 // ─── MENU ────────────────────────────────────────────────────
 
 const addMenuItem = async (req, res) => {
     try {
+        await connectDB();
         const productData = { ...req.body };
         if (req.file) {
             productData.image = req.file.path;
@@ -29,6 +31,7 @@ const path = require('path');
 
 const updateMenuItem = async (req, res) => {
     try {
+        await connectDB();
         const updateData = { ...req.body };
         
         if (req.file) {
@@ -57,6 +60,7 @@ const updateMenuItem = async (req, res) => {
 
 const deleteMenuItem = async (req, res) => {
     try {
+        await connectDB();
         await Product.findByIdAndDelete(req.params.id);
         res.status(200).json({ success: true, message: 'Menu item deleted' });
     } catch (error) {
@@ -68,6 +72,7 @@ const deleteMenuItem = async (req, res) => {
 
 const getContactQueries = async (req, res) => {
     try {
+        await connectDB();
         const messages = await Message.find().sort({ createdAt: -1 }); // Newest first
         res.status(200).json({ success: true, data: messages });
     } catch (error) {
@@ -77,6 +82,7 @@ const getContactQueries = async (req, res) => {
 
 const replyToMessage = async (req, res) => {
     try {
+        await connectDB();
         const { replyText } = req.body;
         if (!replyText) return res.status(400).json({ success: false, message: 'Reply text required' });
 
@@ -121,6 +127,7 @@ const replyToMessage = async (req, res) => {
 
 const getWholesaleApps = async (req, res) => {
     try {
+        await connectDB();
         const apps = await User.find({ type: 'wholesale', isApprovedWholesale: false });
         res.status(200).json({ success: true, data: apps });
     } catch (error) {
@@ -130,6 +137,7 @@ const getWholesaleApps = async (req, res) => {
 
 const approveWholesale = async (req, res) => {
     try {
+        await connectDB();
         const user = await User.findByIdAndUpdate(req.params.id, { isApprovedWholesale: true }, { new: true });
         if (user) {
             try {
@@ -149,6 +157,7 @@ const approveWholesale = async (req, res) => {
 
 const createPromo = async (req, res) => {
     try {
+        await connectDB();
         const { code, discountPercentage, expirationDate, minimumSpend } = req.body;
         const promo = await Promo.create({
             code: code.toUpperCase().trim(),
@@ -167,6 +176,7 @@ const createPromo = async (req, res) => {
 
 const getAllPromos = async (req, res) => {
     try {
+        await connectDB();
         const promos = await Promo.find().sort({ createdAt: -1 });
         res.json({ success: true, data: promos });
     } catch (error) {
@@ -176,6 +186,7 @@ const getAllPromos = async (req, res) => {
 
 const togglePromo = async (req, res) => {
     try {
+        await connectDB();
         const promo = await Promo.findById(req.params.id);
         if (!promo) return res.status(404).json({ success: false, message: 'Promo not found' });
 
@@ -190,6 +201,7 @@ const togglePromo = async (req, res) => {
 
 const sendPromoBlastToAll = async (req, res) => {
     try {
+        await connectDB();
         const { promoId } = req.body;
         const promo = await Promo.findById(promoId);
         if (!promo) return res.status(404).json({ success: false, message: 'Promo not found' });
@@ -226,6 +238,7 @@ const sendPromoBlastToAll = async (req, res) => {
 
 const getAllUsers = async (req, res) => {
     try {
+        await connectDB();
         const users = await User.find()
             .select('name email points tier role type createdAt')
             .sort({ createdAt: -1 });
@@ -239,6 +252,7 @@ const getAllUsers = async (req, res) => {
 
 const getAllOrders = async (req, res) => {
     try {
+        await connectDB();
         const orders = await Order.find()
             .populate('user', 'name email')
             .sort({ createdAt: -1 });
@@ -250,6 +264,7 @@ const getAllOrders = async (req, res) => {
 
 const updateOrderStatus = async (req, res) => {
     try {
+        await connectDB();
         const { status } = req.body;
         const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
@@ -284,6 +299,7 @@ const updateOrderStatus = async (req, res) => {
 
 const getCustomOrders = async (req, res) => {
     try {
+        await connectDB();
         const orders = await CustomOrder.find().sort({ createdAt: -1 });
         res.json({ success: true, data: orders });
     } catch (error) {
@@ -293,6 +309,7 @@ const getCustomOrders = async (req, res) => {
 
 const updateCustomOrderStatus = async (req, res) => {
     try {
+        await connectDB();
         const { status } = req.body;
         const allowed = ['Pending', 'Confirmed', 'Baking', 'Completed', 'Cancelled'];
         if (!allowed.includes(status)) {
@@ -311,6 +328,7 @@ const updateCustomOrderStatus = async (req, res) => {
 
 const getAnalytics = async (req, res) => {
     try {
+        await connectDB();
         const totalOrdersCount = await Order.countDocuments();
         const lowStockCount = await Product.countDocuments({ stock: { $lt: 5 } });
         

@@ -1,6 +1,7 @@
 const User = require('../models/user');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const connectDB = require('../config/db');
 
 const generateToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret', {
@@ -10,6 +11,7 @@ const generateToken = (id) => {
 
 const loginUser = async (req, res) => {
     try {
+        await connectDB();
         const { email, password } = req.body;
 
         if (!email || !password) {
@@ -57,6 +59,7 @@ const loginUser = async (req, res) => {
 
 const registerUser = async (req, res) => {
     try {
+        await connectDB();
         const { name, email, password, type, businessName, businessType, businessPhone, taxId, monthlyVolume, requirements, subscription } = req.body;
 
         if (!name || !email || !password) {

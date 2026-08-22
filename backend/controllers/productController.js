@@ -7,6 +7,10 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const getAllProducts = async (req, res) => {
     try {
         const products = await Product.find({});
+        // Cache at Vercel's edge for 1 hour; serve stale for up to 24 h while
+        // the edge silently revalidates in the background (stale-while-revalidate).
+        // This eliminates cold-start wait times for every visitor after the first.
+        res.set('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
         res.json(products);
     } catch (error) {
         console.error('getAllProducts error:', error);

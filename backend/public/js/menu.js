@@ -86,15 +86,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     // FETCH & RENDER
     // ─────────────────────────────────────────────────────────────────────
 
+    // ── LocalStorage cache key ─────────────────────────────────────────────
+    const MENU_CACHE_KEY = 'cloudbake_menu';
+
     async function loadProducts() {
-        if (grid) grid.innerHTML = '<p>Loading our delicious menu...</p>';
+        // ── Step 1: Serve cached data instantly (stale-while-revalidate) ──────
+        const cached = localStorage.getItem(MENU_CACHE_KEY);
+        if (cached) {
+            try {
+                allProducts = JSON.parse(cached);
+                renderProducts(allProducts);
+                // Skip the loading placeholder — cached content is already visible
+            } catch {
+                // Corrupt cache — clear it and fall through to show the placeholder
+                localStorage.removeItem(MENU_CACHE_KEY);
+                if (grid) grid.innerHTML = '<p>Loading our delicious menu...</p>';
+            }
+        } else {
+            // No cache yet — show a loading message while we fetch
+            if (grid) grid.innerHTML = '<p>Loading our delicious menu...</p>';
+        }
+
+        // ── Step 2: Fetch fresh data in the background ─────────────────────────
         try {
             const res = await fetch('/api/products');
-            allProducts = await res.json();
-            renderProducts(allProducts);
+            const freshProducts = await res.json();
+
+            // Only re-render if the data has actually changed (avoids DOM thrashing)
+            const freshJSON = JSON.stringify(freshProducts);
+            if (freshJSON !== cached) {
+                allProducts = freshProducts;
+                localStorage.setItem(MENU_CACHE_KEY, freshJSON);
+                renderProducts(allProducts);
+            }
         } catch (error) {
             console.error('Failed to load menu:', error);
-            if (grid) grid.innerHTML = '<p>Sorry, we could not load the menu at this time. Please try again later.</p>';
+            // If we already rendered from cache, stay silent — user already sees content.
+            // Only show the error state if there was nothing to display at all.
+            if (!cached) {
+                if (grid) grid.innerHTML = '<p>Sorry, we could not load the menu at this time. Please try again later.</p>';
+            }
         }
     }
 

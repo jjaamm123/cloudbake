@@ -368,7 +368,8 @@ async function loadCloudFavorites() {
                 });
             }
 
-            addBtn.addEventListener('click', () => {
+            addBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
                 if (addBtn.disabled) return;
 
                 const qty = qtySelect ? parseInt(qtySelect.value, 10) : 1;

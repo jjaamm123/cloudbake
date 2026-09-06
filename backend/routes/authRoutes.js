@@ -3,6 +3,7 @@ const router  = express.Router();
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/user');
 const { protect } = require('../middleware/authMiddleware');
+const connectDB = require('../config/db');
 const {
     sendWelcomeEmail,
     sendLoginNotificationEmail
@@ -18,6 +19,7 @@ router.post('/register', async (req, res) => {
     const { name, email, password, type } = req.body;
 
     try {
+        await connectDB();
         const userExists = await User.findOne({ email });
         if (userExists)
             return res.status(400).json({ message: 'User already exists' });
@@ -60,6 +62,7 @@ router.post('/login', async (req, res) => {
     const { email, password, rememberMe } = req.body;
 
     try {
+        await connectDB();
         const user = await User.findOne({ email });
 
         if (user && (await user.matchPassword(password))) {

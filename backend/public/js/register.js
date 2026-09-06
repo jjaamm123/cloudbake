@@ -166,45 +166,116 @@ document.addEventListener('DOMContentLoaded', function() {
         await submitRegistration(formData);
     });
 
-    function validateCustomerForm() {
+    // --- Real-time Validation Logic ---
+    function showErrorMsg(inputElement, message) {
+        const errorContainer = inputElement.closest('.form-group').querySelector('.error-msg');
+        if (errorContainer) {
+            errorContainer.textContent = message;
+            errorContainer.style.display = 'block';
+        }
+        markInvalid(inputElement);
+    }
+
+    function clearErrorMsg(inputElement) {
+        const errorContainer = inputElement.closest('.form-group').querySelector('.error-msg');
+        if (errorContainer) {
+            errorContainer.textContent = '';
+            errorContainer.style.display = 'none';
+        }
+        markValid(inputElement);
+    }
+
+    function validateFirstName() {
         const firstName = document.getElementById('firstName');
+        if (!firstName.value.trim()) {
+            showErrorMsg(firstName, 'First name is required.');
+            return false;
+        }
+        if (!/^[A-Za-z]+$/.test(firstName.value.trim())) {
+            showErrorMsg(firstName, 'First name must contain letters only.');
+            return false;
+        }
+        clearErrorMsg(firstName);
+        return true;
+    }
+
+    function validateLastName() {
         const lastName = document.getElementById('lastName');
+        if (!lastName.value.trim()) {
+            showErrorMsg(lastName, 'Last name is required.');
+            return false;
+        }
+        if (!/^[A-Za-z]+$/.test(lastName.value.trim())) {
+            showErrorMsg(lastName, 'Last name must contain letters only.');
+            return false;
+        }
+        clearErrorMsg(lastName);
+        return true;
+    }
+
+    function validateEmail() {
         const email = document.getElementById('email');
+        if (!email.value.trim()) {
+            showErrorMsg(email, 'Email is required.');
+            return false;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+            showErrorMsg(email, 'Please enter a valid email address.');
+            return false;
+        }
+        clearErrorMsg(email);
+        return true;
+    }
+
+    function validatePassword() {
         const password = document.getElementById('password');
+        if (!password.value) {
+            showErrorMsg(password, 'Password is required.');
+            return false;
+        }
+        if (password.value.length < 8) {
+            showErrorMsg(password, 'Password must be at least 8 characters.');
+            return false;
+        }
+        clearErrorMsg(password);
+        return true;
+    }
+
+    // Attach Event Listeners
+    const firstInput = document.getElementById('firstName');
+    const lastInput = document.getElementById('lastName');
+    const emailInp = document.getElementById('email');
+    const passInput = document.getElementById('password');
+
+    if (firstInput) {
+        firstInput.addEventListener('input', validateFirstName);
+        firstInput.addEventListener('blur', validateFirstName);
+    }
+    if (lastInput) {
+        lastInput.addEventListener('input', validateLastName);
+        lastInput.addEventListener('blur', validateLastName);
+    }
+    if (emailInp) {
+        emailInp.addEventListener('input', validateEmail);
+        emailInp.addEventListener('blur', validateEmail);
+    }
+    if (passInput) {
+        passInput.addEventListener('input', validatePassword);
+        passInput.addEventListener('blur', validatePassword);
+    }
+
+    function validateCustomerForm() {
+        const isFirstNameValid = validateFirstName();
+        const isLastNameValid = validateLastName();
+        const isEmailValid = validateEmail();
+        const isPasswordValid = validatePassword();
+        
         const confirmPassword = document.getElementById('confirmPassword');
         const terms = document.getElementById('terms');
         
-        let isValid = true;
+        let isValid = isFirstNameValid && isLastNameValid && isEmailValid && isPasswordValid;
         
-        if (firstName.value.length < 2) {
-            markInvalid(firstName);
-            isValid = false;
-        } else {
-            markValid(firstName);
-        }
-        
-        if (lastName.value.length < 2) {
-            markInvalid(lastName);
-            isValid = false;
-        } else {
-            markValid(lastName);
-        }
-        
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
-            markInvalid(email);
-            isValid = false;
-        } else {
-            markValid(email);
-        }
-        
-        if (password.value.length < 8) {
-            markInvalid(password);
-            isValid = false;
-        } else {
-            markValid(password);
-        }
-        
-        if (password.value !== confirmPassword.value) {
+        if (document.getElementById('password').value !== confirmPassword.value) {
             markInvalid(confirmPassword);
             isValid = false;
         } else {

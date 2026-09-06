@@ -250,39 +250,167 @@ async function loadCloudFavorites() {
         // Badge labels — cycle through if more than one product.
         const badges = ['Bestseller', 'Top Rated', 'Fan Fave', 'Chef\'s Pick'];
 
-        container.innerHTML = favorites.map((product, i) => {
-            // Resolve image: if the stored value is already a full URL keep it,
-            // otherwise treat it as an /uploads/ filename.
+        container.innerHTML = ''; // Clear skeleton loading state
+
+        favorites.forEach((product, i) => {
+            // Resolve image
             const imgSrc = product.image && product.image.startsWith('http')
                 ? product.image
                 : `/uploads/${product.image}`;
 
-            const price   = `Rs ${product.price}`;
-            const badge   = badges[i] || '';
-            const badgeHtml = badge
-                ? `<div class="item-badge">${badge}</div>`
-                : '';
+            const badge = badges[i] || '';
+            const badgeHtml = badge ? `<div class="item-badge">${badge}</div>` : '';
 
-            // data-item is read by cart.js event delegation to name the cart entry.
-            return `
-                <div class="item-card">
-                    <div class="item-image">
-                        <img src="${imgSrc}" alt="${product.name}"
-                             onerror="this.src='img/placeholder.jpg'">
-                        ${badgeHtml}
-                    </div>
-                    <div class="item-content">
-                        <h3>${product.name}</h3>
-                        <p>${product.description}</p>
-                        <div class="item-footer">
-                            <span class="price">${price}</span>
-                            <button class="add-btn" data-item="${product.name}">
-                                <i class="fas fa-plus"></i>
+            const hasPiece = product.sellAsPiece && product.pieceStock > 0;
+            const hasWhole = product.sellAsWhole && product.wholeStock > 0;
+            const hasOptions = hasPiece || hasWhole;
+
+            let defaultVariant, defaultPrice, defaultStock;
+            if (hasPiece && hasWhole) {
+                defaultVariant = 'piece';
+                defaultPrice = product.piecePrice;
+                defaultStock = product.pieceStock;
+            } else if (hasPiece) {
+                defaultVariant = 'piece';
+                defaultPrice = product.piecePrice;
+                defaultStock = product.pieceStock;
+            } else if (hasWhole) {
+                defaultVariant = 'whole';
+                defaultPrice = product.wholePrice;
+                defaultStock = product.wholeStock;
+            } else {
+                defaultVariant = '';
+                defaultPrice = product.price;
+                defaultStock = product.stock;
+            }
+
+            const isOutOfStock = defaultStock === 0 && !hasOptions;
+            const cardOpacity = isOutOfStock ? '0.6' : '1';
+
+            const buildQtyOptions = (max) => {
+                if (!max || max <= 0) return '<option value="0" disabled>Out of stock</option>';
+                return Array.from({ length: Math.min(max, 20) }, (_, i) =>
+                    `<option value="${i + 1}">${i + 1}</option>`
+                ).join('');
+            };
+
+            const variantSelectHtml = (hasPiece && hasWhole) ? `
+                <select class="variant-select" data-id="${product._id}"
+                        style="width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;cursor:pointer;">
+                    <option value="piece">🍰 Piece — Rs ${product.piecePrice}</option>
+                    <option value="whole">🎂 Whole Cake — Rs ${product.wholePrice}</option>
+                </select>` : '';
+
+            const priceHtml = (hasPiece && hasWhole)
+                ? `<span class="price item-price-display" data-id="${product._id}">Rs ${product.piecePrice}</span>`
+                : `<span class="price">Rs ${defaultPrice}</span>`;
+
+            const qtyHtml = hasOptions ? `
+                <select class="qty-select" data-id="${product._id}"
+                        style="width:64px;padding:6px 4px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
+                    ${buildQtyOptions(defaultStock)}
+                </select>` : '';
+
+            const btnDisabled = (isOutOfStock && !hasOptions) ? 'disabled style="background:#ccc;cursor:not-allowed;"' : '';
+            const btnText = (isOutOfStock && !hasOptions) ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
+
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.style.opacity = cardOpacity;
+
+            card.innerHTML = `
+                <div class="item-image">
+                    <img src="${imgSrc}" alt="${product.name}" onerror="this.src='img/placeholder.jpg'">
+                    ${badgeHtml}
+                </div>
+                <div class="item-content">
+                    <h3>${product.name}</h3>
+                    <p>${product.description}</p>
+                    ${variantSelectHtml}
+                    <div class="item-footer" style="margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${priceHtml}
+                        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+                            ${qtyHtml}
+                            <button class="add-btn" 
+                                data-id="${product._id}" 
+                                data-name="${product.name}" 
+                                data-image="${product.image}" 
+                                data-variant="${defaultVariant}" 
+                                data-price="${defaultPrice}" 
+                                ${btnDisabled}>
+                                ${btnText}
                             </button>
                         </div>
                     </div>
-                </div>`;
-        }).join('');
+                </div>
+            `;
+
+            const variantSel = card.querySelector('.variant-select');
+            const qtySelect = card.querySelector('.qty-select');
+            const priceEl = card.querySelector('.item-price-display');
+            const addBtn = card.querySelector('.add-btn');
+
+            if (variantSel) {
+                variantSel.addEventListener('change', () => {
+                    const v = variantSel.value;
+                    const newPrice = v === 'piece' ? product.piecePrice : product.wholePrice;
+                    const newStock = v === 'piece' ? product.pieceStock : product.wholeStock;
+
+                    if (priceEl) priceEl.textContent = `Rs ${newPrice}`;
+                    addBtn.dataset.price = newPrice;
+                    addBtn.dataset.variant = v;
+
+                    if (qtySelect) {
+                        const prevQty = qtySelect.value;
+                        qtySelect.innerHTML = buildQtyOptions(newStock);
+                        if (prevQty <= newStock) qtySelect.value = prevQty;
+                    }
+                });
+            }
+
+            addBtn.addEventListener('click', () => {
+                if (addBtn.disabled) return;
+
+                const qty = qtySelect ? parseInt(qtySelect.value, 10) : 1;
+                const price = addBtn.dataset.price;
+                const variant = addBtn.dataset.variant;
+                const label = variant === 'piece' ? ' (Piece)' : variant === 'whole' ? ' (Whole)' : '';
+
+                if (window.cartSystem) {
+                    window.cartSystem.addItem({
+                        id: product._id,
+                        name: product.name + label,
+                        image: product.image,
+                        price: \`Rs \${price}\`,
+                        quantity: qty,
+                        variant: variant
+                    });
+                } else {
+                    // Fallback to older cart notification logic if cartSystem isn't ready
+                    const item = addBtn.getAttribute('data-name');
+                    const cartCountElement = document.querySelector('.cart-count');
+                    const toast = document.getElementById('toast');
+                    
+                    if (cartCountElement) {
+                        let count = parseInt(cartCountElement.textContent) || 0;
+                        cartCountElement.textContent = count + qty;
+                    }
+                    if (toast) {
+                        toast.classList.add('show');
+                        setTimeout(() => toast.classList.remove('show'), 2000);
+                    }
+                    
+                    addBtn.innerHTML = '<i class="fas fa-check"></i>';
+                    addBtn.style.background = 'var(--primary)';
+                    setTimeout(() => {
+                        addBtn.innerHTML = '<i class="fas fa-plus"></i> Add';
+                        addBtn.style.background = 'var(--secondary)';
+                    }, 1000);
+                }
+            });
+
+            container.appendChild(card);
+        });
 
     } catch (err) {
         console.error('Cloud Favorites: failed to load products:', err);

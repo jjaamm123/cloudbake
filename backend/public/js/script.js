@@ -381,7 +381,7 @@ async function loadCloudFavorites() {
                         id: product._id,
                         name: product.name + label,
                         image: product.image,
-                        price: \`Rs \${price}\`,
+                        price: `Rs ${price}`,
                         quantity: qty,
                         variant: variant
                     });

@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const validIcon = this.parentElement.querySelector('.valid-icon');
             const errorIcon = this.parentElement.querySelector('.error-icon');
             
-            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/.test(email)) {
                 validIcon.style.display = 'inline';
                 errorIcon.style.display = 'none';
                 this.style.borderColor = '#4CAF50';
@@ -219,7 +219,7 @@ document.addEventListener('DOMContentLoaded', function() {
             showErrorMsg(email, 'Email address is required.');
             return false;
         }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+        if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/.test(email.value.trim())) {
             showErrorMsg(email, 'Please enter a valid email address.');
             return false;
         }
@@ -333,7 +333,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         
         const email = document.getElementById('businessEmail');
-        if (email.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+        if (email.value && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/.test(email.value)) {
             markInvalid(email);
             isValid = false;
         }

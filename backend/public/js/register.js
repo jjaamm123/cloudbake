@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function validateEmail() {
         const email = document.getElementById('email');
         if (!email.value.trim()) {
-            showErrorMsg(email, 'Email is required.');
+            showErrorMsg(email, 'Email address is required.');
             return false;
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
@@ -224,6 +224,20 @@ document.addEventListener('DOMContentLoaded', function() {
             return false;
         }
         clearErrorMsg(email);
+        return true;
+    }
+
+    function validatePhone() {
+        const phone = document.getElementById('phone');
+        if (!phone.value.trim()) {
+            showErrorMsg(phone, 'Phone number is required.');
+            return false;
+        }
+        if (!/^\d{10}$/.test(phone.value.trim())) {
+            showErrorMsg(phone, 'Please enter a valid 10-digit phone number.');
+            return false;
+        }
+        clearErrorMsg(phone);
         return true;
     }
 
@@ -246,6 +260,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const lastInput = document.getElementById('lastName');
     const emailInp = document.getElementById('email');
     const passInput = document.getElementById('password');
+    const phoneInp = document.getElementById('phone');
 
     if (firstInput) {
         firstInput.addEventListener('input', validateFirstName);
@@ -263,17 +278,22 @@ document.addEventListener('DOMContentLoaded', function() {
         passInput.addEventListener('input', validatePassword);
         passInput.addEventListener('blur', validatePassword);
     }
+    if (phoneInp) {
+        phoneInp.addEventListener('input', validatePhone);
+        phoneInp.addEventListener('blur', validatePhone);
+    }
 
     function validateCustomerForm() {
         const isFirstNameValid = validateFirstName();
         const isLastNameValid = validateLastName();
         const isEmailValid = validateEmail();
+        const isPhoneValid = validatePhone();
         const isPasswordValid = validatePassword();
         
         const confirmPassword = document.getElementById('confirmPassword');
         const terms = document.getElementById('terms');
         
-        let isValid = isFirstNameValid && isLastNameValid && isEmailValid && isPasswordValid;
+        let isValid = isFirstNameValid && isLastNameValid && isEmailValid && isPhoneValid && isPasswordValid;
         
         if (document.getElementById('password').value !== confirmPassword.value) {
             markInvalid(confirmPassword);

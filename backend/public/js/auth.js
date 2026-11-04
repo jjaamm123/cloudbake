@@ -16,6 +16,14 @@ class Auth {
     static logout() {
         localStorage.removeItem('cloudbakes_token');
         localStorage.removeItem('cloudbakes_user');
+        localStorage.removeItem('cloudbakes_cart');
+        localStorage.removeItem('cloudbakes_cart_user');
+        localStorage.removeItem('cloudbakeUser');
+        localStorage.removeItem('isLoggedIn');
+        if (window.cartSystem) {
+            window.cartSystem.cart = [];
+            window.cartSystem.updateCartCount();
+        }
         window.location.href = 'login.html';
     }
 

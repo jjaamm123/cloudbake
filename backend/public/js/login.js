@@ -109,6 +109,8 @@ function redirectAfterLogin() {
 
 // Save user session
 function saveUserSession(userData, rememberMe = false) {
+    localStorage.removeItem('cloudbakes_cart');
+    localStorage.setItem('cloudbakes_cart_user', userData._id || '');
     localStorage.setItem(STORAGE_KEYS.TOKEN, userData.token);
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify({
         _id: userData._id,
@@ -116,6 +118,10 @@ function saveUserSession(userData, rememberMe = false) {
         email: userData.email,
         role: userData.role,
         points: userData.points || 0,
+        phone: userData.phone || '',
+        address: userData.address || '',
+        city: userData.city || 'Kathmandu',
+        postalCode: userData.postalCode || '44600',
         tier: userData.tier || 'bronze'
     }));
 

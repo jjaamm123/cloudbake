@@ -16,7 +16,7 @@ class CheckoutManager {
         } catch (e) { return []; }
     }
 
-    initCheckout() {
+    async initCheckout() {
         if (!this.token) {
             alert('Please login to access checkout page');
             window.location.href = 'login.html';
@@ -31,22 +31,65 @@ class CheckoutManager {
         this.prefillContactInfo();
         this.setupEventListeners();
         this.loadOrderSummary();
-        this.renderCheckoutRecommendations();
         this.calculateTotals();
+        await this.renderCheckoutRecommendations();
     }
 
-    prefillContactInfo() {
+    async prefillContactInfo() {
         const userData = this.safeParseJSON(localStorage.getItem('cloudbakes_user'))
                       || this.safeParseJSON(localStorage.getItem('cloudbakeUser'))
                       || {};
 
-        const nameEl  = document.getElementById('contact-name');
-        const emailEl = document.getElementById('contact-email');
-        const phoneEl = document.getElementById('contact-phone');
+        const nameEl    = document.getElementById('contact-name');
+        const emailEl   = document.getElementById('contact-email');
+        const phoneEl   = document.getElementById('contact-phone');
+        const streetEl  = document.getElementById('addr-street');
+        const cityEl    = document.getElementById('addr-city');
+        const zipEl     = document.getElementById('addr-zip');
+        const countryEl = document.getElementById('addr-country');
 
-        if (nameEl  && !nameEl.value)  nameEl.value  = userData.name  || '';
-        if (emailEl && !emailEl.value) emailEl.value = userData.email || '';
-        if (phoneEl && !phoneEl.value) phoneEl.value = userData.phone || '';
+        // Autofill from cached localStorage first
+        if (nameEl && !nameEl.value)     nameEl.value  = userData.name  || '';
+        if (emailEl && !emailEl.value)   emailEl.value = userData.email || '';
+        if (phoneEl && !phoneEl.value)   phoneEl.value = userData.phone || userData.businessPhone || '';
+        if (streetEl && !streetEl.value) streetEl.value = userData.address || '';
+        if (cityEl && !cityEl.value)     cityEl.value  = userData.city || 'Kathmandu';
+        if (zipEl && !zipEl.value)       zipEl.value   = userData.postalCode || '44600';
+        if (countryEl && !countryEl.value) countryEl.value = 'Nepal';
+
+        // Fetch fresh profile from backend to get saved address or details from previous orders
+        try {
+            const res = await fetch('/api/auth/profile', {
+                headers: { 'Authorization': `Bearer ${this.token}` }
+            });
+            if (res.ok) {
+                const profile = await res.json();
+                if (nameEl && (!nameEl.value || nameEl.value === '')) {
+                    nameEl.value = profile.name || '';
+                }
+                if (emailEl && (!emailEl.value || emailEl.value === '')) {
+                    emailEl.value = profile.email || '';
+                }
+                if (phoneEl && (!phoneEl.value || phoneEl.value === '')) {
+                    phoneEl.value = profile.phone || profile.businessPhone || '';
+                }
+                if (streetEl && (!streetEl.value || streetEl.value === '')) {
+                    streetEl.value = profile.address || '';
+                }
+                if (cityEl && (!cityEl.value || cityEl.value === '')) {
+                    cityEl.value = profile.city || 'Kathmandu';
+                }
+                if (zipEl && (!zipEl.value || zipEl.value === '')) {
+                    zipEl.value = profile.postalCode || '44600';
+                }
+
+                // Update localStorage with fresh profile info
+                const merged = { ...userData, ...profile };
+                localStorage.setItem('cloudbakes_user', JSON.stringify(merged));
+            }
+        } catch (e) {
+            console.warn('Could not refresh profile for autofill:', e);
+        }
     }
 
     setupEventListeners() {
@@ -89,15 +132,90 @@ class CheckoutManager {
         });
     }
 
-    getCheckoutRecommendations() {
-        if (typeof RECOMMENDED_ITEMS === 'undefined') return [];
-        const cartIds = new Set(this.cart.map(i => i.id));
-        return RECOMMENDED_ITEMS.filter(r => !cartIds.has(r.id)).slice(0, 5);
+    async getCheckoutRecommendations() {
+        try {
+            const res = await fetch('/api/products');
+            if (!res.ok) return [];
+            const products = await res.json();
+            if (!products || products.length === 0) return [];
+
+            const cartNames = new Set(this.cart.map(i => i.name.toLowerCase().trim()));
+            const cartIds   = new Set(this.cart.map(i => i.id));
+
+            // Categories in checkout cart
+            const cartCategories = new Set();
+            for (const cartItem of this.cart) {
+                const matched = products.find(p => 
+                    p._id === cartItem.id || 
+                    p.name.toLowerCase().trim() === cartItem.name.toLowerCase().trim()
+                );
+                if (matched) cartCategories.add(matched.category);
+            }
+
+            // Exclude already added and unavailable
+            const candidateProducts = products.filter(p => {
+                if (p.isAvailable === false) return false;
+                if (cartNames.has(p.name.toLowerCase().trim())) return false;
+                if (cartIds.has(p._id)) return false;
+                return true;
+            });
+
+            // Complementary category pairings
+            const complementaryMap = {
+                'Cakes': ['Pastries', 'Donuts', 'Seasonal'],
+                'Pastries': ['Cakes', 'Donuts', 'Breads'],
+                'Donuts': ['Pastries', 'Breads', 'Cakes'],
+                'Breads': ['Pastries', 'Cakes', 'Seasonal'],
+                'Seasonal': ['Cakes', 'Pastries']
+            };
+
+            const scored = candidateProducts.map(p => {
+                let score = (p.rating || 4.5) * 2;
+                if (p.isSpecial) score += 3;
+
+                if (cartCategories.has(p.category)) score += 5;
+                for (const cat of cartCategories) {
+                    if ((complementaryMap[cat] || []).includes(p.category)) {
+                        score += 3;
+                    }
+                }
+                return { product: p, score };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+
+            return scored.slice(0, 5).map(item => {
+                const p = item.product;
+                let displayPrice = `Rs ${p.price || 0}`;
+                if (p.sellAsPiece && p.piecePrice) displayPrice = `Rs ${p.piecePrice}`;
+                else if (p.sellAsWhole && p.wholePrice) displayPrice = `Rs ${p.wholePrice}`;
+
+                let tag = '';
+                if (p.isSpecial) tag = 'Chef Special';
+                else if (cartCategories.has(p.category)) tag = 'Pairs Well';
+                else if (p.rating >= 4.8) tag = 'Popular';
+                else tag = p.category || 'Treat';
+
+                return {
+                    id:    p._id,
+                    name:  p.name,
+                    price: displayPrice,
+                    image: p.image || 'img/donut-1-svgrepo-com.svg',
+                    tag:   tag
+                };
+            });
+        } catch (e) {
+            console.error('Error fetching checkout recommendations:', e);
+            return [];
+        }
     }
 
-    renderCheckoutRecommendations() {
-        const recs = this.getCheckoutRecommendations();
-        if (recs.length === 0) return;
+    async renderCheckoutRecommendations() {
+        const oldSection = document.getElementById('checkout-recommendations');
+        if (oldSection) oldSection.remove();
+
+        const recs = await this.getCheckoutRecommendations();
+        if (!recs || recs.length === 0) return;
 
         const orderTotals = document.querySelector('.order-totals');
         if (!orderTotals) return;
@@ -109,14 +227,14 @@ class CheckoutManager {
             <div class="checkout-rec-header">
                 <i class="fas fa-fire-alt"></i>
                 <span>Complete your order</span>
-                <span class="checkout-rec-sub">Frequently ordered together</span>
+                <span class="checkout-rec-sub">Strictly selected from our bakery menu</span>
             </div>
             <div class="checkout-rec-list">
                 ${recs.map(item => `
                     <div class="checkout-rec-item" data-rec-id="${item.id}">
                         <div class="checkout-rec-img-wrap">
                             <img src="${item.image}" alt="${item.name}"
-                                 onerror="this.src='https://via.placeholder.com/56x56?text=Cake'">
+                                 onerror="this.src='img/donut-1-svgrepo-com.svg'">
                             ${item.tag ? `<span class="checkout-rec-tag">${item.tag}</span>` : ''}
                         </div>
                         <div class="checkout-rec-info">
@@ -151,6 +269,7 @@ class CheckoutManager {
                     window.cartSystem.saveCart();
                     window.cartSystem.updateCartCount();
                 }
+                this.loadOrderSummary();
                 this.calculateTotals();
                 this.showToast(`${b.dataset.recName} added!`);
             });
@@ -158,7 +277,7 @@ class CheckoutManager {
     }
 
     addToCart(newItem) {
-        const existing = this.cart.find(i => i.id === newItem.id);
+        const existing = this.cart.find(i => i.id === newItem.id || i.name === newItem.name);
         if (existing) { existing.quantity += 1; }
         else          { this.cart.push(newItem); }
         try { localStorage.setItem('cloudbakes_cart', JSON.stringify(this.cart)); }
@@ -230,7 +349,6 @@ class CheckoutManager {
                 this.showPromoMessage(data.message, 'success');
                 this.showToast(`Promo applied! ${data.discountPercentage}% off`);
 
-                // Disable input after successful apply
                 if (input) input.disabled = true;
                 const applyBtn = document.getElementById('apply-promo-btn');
                 if (applyBtn) {
@@ -259,7 +377,6 @@ class CheckoutManager {
     }
 
     async placeOrder() {
-        // Terms
         const termsCheckbox = document.getElementById('terms-agree');
         if (termsCheckbox && !termsCheckbox.checked) {
             this.showToast('Please agree to the terms and conditions', 'error');
@@ -295,7 +412,8 @@ class CheckoutManager {
                 name:    item.name,
                 image:   item.image || '',
                 price:   this.parsePrice(item.price),
-                qty:     item.quantity
+                qty:     item.quantity,
+                variant: item.variant || ''
             })),
             shippingAddress: {
                 name,
@@ -326,11 +444,28 @@ class CheckoutManager {
 
             this.clearCart();
 
-            // Khalti: open payment page in new tab (order is already saved with paymentMethod: 'Khalti')
+            // Khalti handling
             if (this.selectedPaymentMethod === 'Khalti') {
                 window.open('https://khalti.com/', '_blank');
             }
 
+            // Save contact & delivery info locally so user never has to enter it again
+            try {
+                const existing = this.safeParseJSON(localStorage.getItem('cloudbakes_user')) || {};
+                const updated = {
+                    ...existing,
+                    name,
+                    phone,
+                    address: street,
+                    city,
+                    postalCode: zip
+                };
+                localStorage.setItem('cloudbakes_user', JSON.stringify(updated));
+            } catch (saveErr) {
+                console.warn('Could not save user contact locally:', saveErr);
+            }
+
+            // Refresh user profile in background
             try {
                 const profileRes = await fetch('/api/auth/profile', {
                     headers: { 'Authorization': `Bearer ${this.token}` }
@@ -341,11 +476,9 @@ class CheckoutManager {
                     localStorage.setItem('cloudbakes_user', JSON.stringify({ ...existing, ...profile }));
                 }
             } catch (profileErr) {
-                // Non-critical — order is already saved, just log it
                 console.warn('Profile refresh after order failed:', profileErr);
             }
 
-            /* ── STEP 4: Show success modal ────────────────────── */
             const shortId   = String(data._id).slice(-8).toUpperCase();
             const orderIdEl = document.getElementById('order-id');
             if (orderIdEl) orderIdEl.textContent = shortId;

@@ -51,12 +51,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         } else if (profileRes.status === 401) {
             localStorage.removeItem('cloudbakes_token');
+            localStorage.removeItem('cloudbakes_user');
+            localStorage.removeItem('cloudbakes_cart');
             window.location.href = 'login.html';
             return;
         }
     } catch (profileErr) {
         console.warn('Profile fetch failed, using cached data.', profileErr);
     }
+
+    await loadDashboardOrders();
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+        if (window.Auth && typeof Auth.logout === 'function') {
+            Auth.logout();
+        } else {
+            localStorage.removeItem('cloudbakes_token');
+            localStorage.removeItem('cloudbakes_user');
+            localStorage.removeItem('cloudbakeUser');
+            localStorage.removeItem('cloudbakes_cart');
+            localStorage.removeItem('cloudbakes_cart_user');
+            localStorage.removeItem('isLoggedIn');
+            window.location.href = 'login.html';
+        }
+    });
+});
+
+async function loadDashboardOrders() {
+    const API = '/api';
+    const token = localStorage.getItem('cloudbakes_token');
+    const userData = safeParseJSON(localStorage.getItem('cloudbakes_user')) || {};
 
     try {
         const ordersRes = await fetch(`${API}/orders`, {
@@ -92,14 +116,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </td>
             </tr>`;
     }
-
-    document.getElementById('logout-btn').addEventListener('click', () => {
-        localStorage.removeItem('cloudbakes_token');
-        localStorage.removeItem('cloudbakes_user');
-        localStorage.removeItem('cloudbakeUser');
-        window.location.href = 'login.html';
-    });
-});
+}
 
 function renderOrders(orders) {
     const tbody = document.getElementById('orders-list');
@@ -137,18 +154,136 @@ function renderOrders(orders) {
             statusText  = order.status || 'Processing';
         }
 
-        const shortId = String(order._id).slice(-6).toUpperCase();
+        const shortId = String(order._id).slice(-8).toUpperCase();
+        const itemCount = order.orderItems ? order.orderItems.reduce((sum, i) => sum + i.qty, 0) : 0;
+        const addr = order.shippingAddress || {};
+        const addressStr = [addr.address, addr.city, addr.postalCode, addr.country].filter(Boolean).join(', ');
+        const isProcessing = order.status === 'Processing';
+
+        const itemsRows = (order.orderItems || []).map(i => {
+            const variantTag = i.variant === 'piece' ? '🍰 Piece' : i.variant === 'whole' ? '🎂 Whole' : '';
+            return `
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #eee;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <img src="${i.image || 'img/donut-1-svgrepo-com.svg'}" alt="${i.name}"
+                             style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid #eee;"
+                             onerror="this.src='img/donut-1-svgrepo-com.svg'">
+                        <div>
+                            <span style="font-weight:600;font-size:13.5px;color:#2c3e50;">${i.name}</span>
+                            ${variantTag ? `<span style="font-size:11px;color:#ff85a2;font-weight:600;margin-left:6px;">${variantTag}</span>` : ''}
+                            <div style="font-size:12px;color:#777;">Qty: ${i.qty} × NPR ${Number(i.price).toFixed(0)}</div>
+                        </div>
+                    </div>
+                    <div style="font-weight:700;color:#2c3e50;font-size:13.5px;">
+                        NPR ${(i.qty * i.price).toFixed(0)}
+                    </div>
+                </div>
+            `;
+        }).join('');
 
         return `
-            <tr>
-                <td class="order-id-cell">#${shortId}</td>
+            <tr class="order-summary-row" onclick="toggleDashboardOrder('${order._id}')" style="cursor:pointer;" title="Click to view/hide order details">
+                <td class="order-id-cell">
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <i class="fas fa-chevron-right" id="arrow-${order._id}" style="font-size:11px;color:#aaa;transition:transform 0.2s;"></i>
+                        <strong>#${shortId}</strong>
+                    </div>
+                </td>
                 <td>${date}</td>
                 <td class="order-amount-cell">NPR ${Number(order.totalPrice).toFixed(0)}</td>
-                <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                <td>
+                    <span class="status-badge ${statusClass}">${statusText}</span>
+                </td>
+            </tr>
+            <tr id="details-row-${order._id}" style="display:none;">
+                <td colspan="4" style="padding:0;background:#fafbfc;border-bottom:2px solid #e8ecef;">
+                    <div style="padding:18px 24px;">
+                        <!-- Items Header -->
+                        <div style="font-weight:700;font-size:13px;color:#2c3e50;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+                            <i class="fas fa-boxes" style="color:#ff85a2;"></i> Order Items (${itemCount})
+                        </div>
+                        <div style="background:white;border:1px solid #e8ecef;border-radius:8px;padding:10px 16px;margin-bottom:14px;">
+                            ${itemsRows}
+                        </div>
+
+                        <!-- Details Grid -->
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+                            <div style="background:white;border:1px solid #e8ecef;border-radius:8px;padding:12px 14px;font-size:12.5px;color:#555;">
+                                <strong style="color:#2c3e50;display:block;margin-bottom:6px;"><i class="fas fa-map-marker-alt" style="color:#ff85a2;"></i> Delivery Details:</strong>
+                                ${addr.name ? `<strong>Name:</strong> ${addr.name}<br>` : ''}
+                                ${addr.phone ? `<strong>Phone:</strong> ${addr.phone}<br>` : ''}
+                                <strong>Address:</strong> ${addressStr || 'Provided at checkout'}
+                            </div>
+                            <div style="background:white;border:1px solid #e8ecef;border-radius:8px;padding:12px 14px;font-size:12.5px;color:#555;">
+                                <strong style="color:#2c3e50;display:block;margin-bottom:6px;"><i class="fas fa-info-circle" style="color:#ff85a2;"></i> Payment & Summary:</strong>
+                                <strong>Method:</strong> ${order.paymentMethod || 'COD'}<br>
+                                ${order.promoCode ? `<strong>Promo:</strong> <span style="color:#2ecc71;">${order.promoCode} (${order.discount || 0}% off)</span><br>` : ''}
+                                <strong>Total:</strong> <span style="font-weight:700;color:#2c3e50;font-size:14px;">NPR ${Number(order.totalPrice).toFixed(0)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Cancel action if Processing -->
+                        <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #eee;">
+                            ${isProcessing ? `
+                                <span style="font-size:12px;color:#888;">Order can be cancelled while in Processing status.</span>
+                                <button class="btn-cancel-dash" onclick="cancelDashboardOrder('${order._id}', '#${shortId}')"
+                                        style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:7px 16px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;">
+                                    <i class="fas fa-times-circle"></i> Cancel Order
+                                </button>
+                            ` : `
+                                <span style="font-size:12px;color:#888;">
+                                    ${order.status === 'Cancelled' ? 'This order was cancelled.' : 
+                                      order.status === 'Delivered' ? 'Order delivered.' : 
+                                      'Order is being prepared and cannot be cancelled.'}
+                                </span>
+                            `}
+                        </div>
+                    </div>
+                </td>
             </tr>
         `;
     }).join('');
 }
+
+window.toggleDashboardOrder = function(orderId) {
+    const detailsRow = document.getElementById(`details-row-${orderId}`);
+    const arrow = document.getElementById(`arrow-${orderId}`);
+    if (detailsRow) {
+        const isHidden = detailsRow.style.display === 'none';
+        detailsRow.style.display = isHidden ? 'table-row' : 'none';
+        if (arrow) {
+            arrow.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
+        }
+    }
+};
+
+window.cancelDashboardOrder = async function(orderId, orderLabel) {
+    if (!confirm(`Are you sure you want to cancel order ${orderLabel}?`)) return;
+
+    const token = localStorage.getItem('cloudbakes_token');
+    if (!token) return;
+
+    try {
+        const res = await fetch(`/api/orders/${orderId}/cancel`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+            alert('Order cancelled successfully.');
+            await loadDashboardOrders();
+        } else {
+            alert(data.message || 'Could not cancel order.');
+        }
+    } catch (e) {
+        console.error('Cancel order error:', e);
+        alert('Failed to cancel order.');
+    }
+};
 
 const TIERS = {
     bronze: {
@@ -205,7 +340,6 @@ function renderLoyalty({ tier, points, nextTier, pointsNeeded }) {
         if (curLabel) curLabel.textContent = tierInfo.label.replace(' Member', '');
         if (nxtLabel) nxtLabel.textContent = tierInfo.next;
 
-        // Calculate pct between prev and next threshold
         const pct = tierInfo.threshold
             ? Math.min(100, Math.round(
                 ((points - tierInfo.prev) / (tierInfo.threshold - tierInfo.prev)) * 100

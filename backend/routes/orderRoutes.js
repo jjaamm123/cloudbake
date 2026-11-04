@@ -62,8 +62,6 @@ router.post('/custom', upload.single('referenceImage'), async (req, res) => {
     }
 });
 
-
-
 router.post('/', protect, async (req, res) => {
     const { orderItems, shippingAddress, paymentMethod, totalPrice, promoCode, discount } = req.body;
 
@@ -104,6 +102,7 @@ router.post('/', protect, async (req, res) => {
             // Assign the correct ObjectId to item.product in case it was missing
             item.product = product._id;
         }
+
         const order = new Order({
             user: req.user._id,
             orderItems,
@@ -111,7 +110,8 @@ router.post('/', protect, async (req, res) => {
             paymentMethod,
             totalPrice,
             promoCode: promoCode || '',
-            discount:  discount  || 0
+            discount:  discount  || 0,
+            status:    'Processing'
         });
 
         const createdOrder = await order.save();
@@ -131,17 +131,26 @@ router.post('/', protect, async (req, res) => {
             });
         }
 
-        // Award loyalty points — unchanged
+        // Award loyalty points
         try {
             const pointsEarned = Math.floor(totalPrice / 10);
             const user = await User.findById(req.user._id);
             if (user) {
                 user.points += pointsEarned;
                 user.tier    = getTierFromPoints(user.points);
+
+                // Also update user's saved shipping info for future autofill
+                if (shippingAddress) {
+                    if (shippingAddress.phone) user.phone = shippingAddress.phone;
+                    if (shippingAddress.address) user.address = shippingAddress.address;
+                    if (shippingAddress.city) user.city = shippingAddress.city;
+                    if (shippingAddress.postalCode) user.postalCode = shippingAddress.postalCode;
+                }
+
                 await user.save();
             }
         } catch (pointsError) {
-            console.error('Points update failed:', pointsError);
+            console.error('Points / user update failed:', pointsError);
         }
 
         try {
@@ -198,6 +207,53 @@ router.get('/:id', protect, async (req, res) => {
         else       res.status(404).json({ message: 'Order not found' });
     } catch (error) {
         console.error(error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+});
+
+// ── CANCEL ORDER (Customer) ─────────────────────────────
+router.put('/:id/cancel', protect, async (req, res) => {
+    try {
+        await connectDB();
+        const order = await Order.findById(req.params.id);
+        if (!order) return res.status(404).json({ message: 'Order not found' });
+
+        // Ensure the order belongs to this user (or user is admin)
+        if (order.user && order.user.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({ message: 'Not authorized to cancel this order' });
+        }
+
+        // Only allow cancellation if status is 'Processing'
+        if (order.status !== 'Processing') {
+            return res.status(400).json({ 
+                message: `Cannot cancel order. Current status: "${order.status}". Only orders in "Processing" status can be cancelled.` 
+            });
+        }
+
+        order.status = 'Cancelled';
+        order.isDelivered = false;
+
+        // Restore stock for each item
+        for (const item of order.orderItems) {
+            let stockField;
+            if (item.variant === 'piece') {
+                stockField = 'pieceStock';
+            } else if (item.variant === 'whole') {
+                stockField = 'wholeStock';
+            } else {
+                stockField = 'stock';
+            }
+            if (item.product) {
+                await Product.findByIdAndUpdate(item.product, {
+                    $inc: { [stockField]: item.qty }
+                });
+            }
+        }
+
+        const updatedOrder = await order.save();
+        res.json({ success: true, message: 'Order cancelled successfully', order: updatedOrder });
+    } catch (error) {
+        console.error('Cancel order error:', error);
         res.status(500).json({ message: 'Server Error' });
     }
 });

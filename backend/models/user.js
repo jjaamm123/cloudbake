@@ -4,6 +4,10 @@ const bcrypt = require('bcryptjs');
 const userSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true, maxlength: 100 },
     email: { type: String, required: true, unique: true, trim: true, maxlength: 100 },
+    phone: { type: String, default: '', trim: true, maxlength: 20 },
+    address: { type: String, default: '', trim: true, maxlength: 200 },
+    city: { type: String, default: 'Kathmandu', trim: true, maxlength: 50 },
+    postalCode: { type: String, default: '44600', trim: true, maxlength: 20 },
     password: { type: String, required: true },
     role: { type: String, default: 'customer', trim: true },
     points: { type: Number, default: 0 },

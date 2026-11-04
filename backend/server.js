@@ -12,7 +12,7 @@ const promoRoutes = require('./routes/promoRoutes');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
-dotenv.config(); 
+dotenv.config({ path: path.join(__dirname, '.env') }); 
 connectDB(); 
 
 const app = express();

@@ -10,13 +10,11 @@ const {
 } = require('../utils/emailService');
 const { getTierFromPoints, pointsToNextTier } = require('../utils/loyalty');
 
-
-
 const generateToken = (id, rememberMe = false) =>
-    jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: rememberMe ? '30d' : '1d' });
+    jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: rememberMe ? '30d' : '1d' });
 
 router.post('/register', async (req, res) => {
-    const { name, email, password, type } = req.body;
+    const { name, email, password, type, phone, address, city, postalCode } = req.body;
 
     try {
         await connectDB();
@@ -28,6 +26,10 @@ router.post('/register', async (req, res) => {
         const user = await User.create({
             name,
             email,
+            phone: phone || '',
+            address: address || '',
+            city: city || 'Kathmandu',
+            postalCode: postalCode || '44600',
             password,
             role:   type === 'wholesale' ? 'wholesale_pending' : 'customer',
             points: startingPoints,
@@ -43,6 +45,10 @@ router.post('/register', async (req, res) => {
                 _id:          user._id,
                 name:         user.name,
                 email:        user.email,
+                phone:        user.phone || '',
+                address:      user.address || '',
+                city:         user.city || 'Kathmandu',
+                postalCode:   user.postalCode || '44600',
                 role:         user.role,
                 points:       user.points,
                 tier:         user.tier,
@@ -87,11 +93,25 @@ router.post('/login', async (req, res) => {
             sendLoginNotificationEmail({ to: email, name: user.name, time: loginTime, browser })
                 .catch(err => console.error('Login notification email failed:', err));
 
+            const Order  = require('../models/order');
+            const orders = await Order.find({ user: user._id }).sort({ createdAt: -1 });
+            const lastOrder = orders && orders.length > 0 ? orders[0] : null;
+            const shippingAddress = lastOrder?.shippingAddress || {};
+
+            const phone = user.phone || shippingAddress.phone || user.businessPhone || '';
+            const address = user.address || shippingAddress.address || '';
+            const city = user.city || shippingAddress.city || 'Kathmandu';
+            const postalCode = user.postalCode || shippingAddress.postalCode || '44600';
+
             const progress = pointsToNextTier(user.points);
             res.json({
                 _id:          user._id,
                 name:         user.name,
                 email:        user.email,
+                phone:        phone,
+                address:      address,
+                city:         city,
+                postalCode:   postalCode,
                 role:         user.role,
                 points:       user.points,
                 tier:         user.tier,
@@ -124,10 +144,17 @@ router.get('/profile', protect, async (req, res) => {
         const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
         const progress = pointsToNextTier(user.points);
 
+        const lastOrder = orders && orders.length > 0 ? orders[0] : null;
+        const shippingAddress = lastOrder?.shippingAddress || {};
+
         res.json({
             _id:          user._id,
             name:         user.name,
             email:        user.email,
+            phone:        user.phone || shippingAddress.phone || user.businessPhone || '',
+            address:      user.address || shippingAddress.address || '',
+            city:         user.city || shippingAddress.city || 'Kathmandu',
+            postalCode:   user.postalCode || shippingAddress.postalCode || '44600',
             role:         user.role,
             points:       user.points,
             tier:         user.tier,
@@ -135,6 +162,38 @@ router.get('/profile', protect, async (req, res) => {
             pointsNeeded: progress?.needed || 0,
             joinDate:     user.createdAt,
             orders:       orders.length
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+});
+
+router.put('/profile', protect, async (req, res) => {
+    try {
+        await connectDB();
+        const { name, phone, address, city, postalCode } = req.body;
+        const user = await User.findById(req.user._id);
+        if (!user) return res.status(404).json({ message: 'User not found' });
+
+        if (name) user.name = name;
+        if (phone !== undefined) user.phone = phone;
+        if (address !== undefined) user.address = address;
+        if (city !== undefined) user.city = city;
+        if (postalCode !== undefined) user.postalCode = postalCode;
+
+        await user.save();
+        res.json({
+            success: true,
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone,
+            address: user.address,
+            city: user.city,
+            postalCode: user.postalCode,
+            points: user.points,
+            tier: user.tier
         });
     } catch (error) {
         console.error(error);

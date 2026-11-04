@@ -390,14 +390,27 @@ class ShoppingCart {
     }
 
     async renderRecommendations() {
-        const old = document.getElementById('cart-recommendations');
-        if (old) old.remove();
+        // Track render version to cancel any stale concurrent calls
+        this._recRenderSeq = (this._recRenderSeq || 0) + 1;
+        const currentSeq = this._recRenderSeq;
+
+        // Clean up all existing recommendations elements in document
+        document.querySelectorAll('#cart-recommendations, .cart-recommendations').forEach(el => el.remove());
 
         const cartBody = document.getElementById('cart-body-inner') || document.querySelector('.cart-body');
         if (!cartBody) return;
 
         // Fetch dynamic recommendations strictly from our actual menu
         const recs = await this.getRecommendations();
+
+        // If another render was triggered while fetching, abort this stale render
+        if (currentSeq !== this._recRenderSeq) {
+            return;
+        }
+
+        // Clean up again right before appending to guarantee exactly one section exists
+        document.querySelectorAll('#cart-recommendations, .cart-recommendations').forEach(el => el.remove());
+
         if (!recs || recs.length === 0) return;
 
         const wrapper = document.createElement('div');

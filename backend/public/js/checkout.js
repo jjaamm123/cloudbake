@@ -211,10 +211,16 @@ class CheckoutManager {
     }
 
     async renderCheckoutRecommendations() {
-        const oldSection = document.getElementById('checkout-recommendations');
-        if (oldSection) oldSection.remove();
+        this._checkoutRecSeq = (this._checkoutRecSeq || 0) + 1;
+        const currentSeq = this._checkoutRecSeq;
+
+        document.querySelectorAll('#checkout-recommendations, .checkout-rec-section').forEach(el => el.remove());
 
         const recs = await this.getCheckoutRecommendations();
+        if (currentSeq !== this._checkoutRecSeq) return;
+
+        document.querySelectorAll('#checkout-recommendations, .checkout-rec-section').forEach(el => el.remove());
+
         if (!recs || recs.length === 0) return;
 
         const orderTotals = document.querySelector('.order-totals');

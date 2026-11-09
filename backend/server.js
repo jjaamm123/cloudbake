@@ -9,6 +9,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const promoRoutes = require('./routes/promoRoutes');
+const khaltiRoutes = require('./routes/khaltiRoutes');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
@@ -39,6 +40,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/promos', promoRoutes);
+app.use('/api/khalti', khaltiRoutes);
 
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));

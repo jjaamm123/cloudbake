@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudBake | Payment Verification</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #fff5f7 0%, #ffecd2 100%);
+            padding: 20px;
+        }
+
+        .verify-card {
+            background: white;
+            border-radius: 20px;
+            padding: 48px 40px;
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.08);
+            animation: slideUp 0.5s ease both;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .verify-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 24px;
+            font-size: 36px;
+        }
+        .verify-icon.loading  { background: #fff3e0; color: #e67e22; }
+        .verify-icon.success  { background: #e8f5e9; color: #2e7d32; }
+        .verify-icon.failed   { background: #ffebee; color: #c62828; }
+        .verify-icon.pending  { background: #e3f2fd; color: #1565c0; }
+
+        .verify-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .verify-message {
+            font-size: 15px;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 24px;
+        }
+
+        .verify-details {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            text-align: left;
+        }
+        .verify-details .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 14px;
+            border-bottom: 1px solid #eee;
+        }
+        .verify-details .detail-row:last-child { border-bottom: none; }
+        .detail-label { color: #888; font-weight: 500; }
+        .detail-value { color: #2c3e50; font-weight: 600; }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            text-decoration: none;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #ff8c42, #ff6b6b);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,107,107,0.3); }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #555;
+            margin-left: 10px;
+        }
+        .btn-secondary:hover { background: #e0e0e0; }
+
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
+        }
+
+        .khalti-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #5C2D91;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 480px) {
+            .verify-card { padding: 32px 24px; }
+            .verify-title { font-size: 20px; }
+            .btn { width: 100%; margin: 6px 0; }
+            .btn-secondary { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="verify-card" id="verify-card">
+    <div class="khalti-badge">
+        <i class="fas fa-shield-alt"></i> Khalti Payment
+    </div>
+
+    <div class="verify-icon loading" id="verify-icon">
+        <i class="fas fa-circle-notch spinner"></i>
+    </div>
+
+    <h1 class="verify-title" id="verify-title">Verifying Payment…</h1>
+    <p class="verify-message" id="verify-message">
+        Please wait while we confirm your payment with Khalti. Do not close this page.
+    </p>
+
+    <div class="verify-details" id="verify-details" style="display:none;"></div>
+
+    <div id="verify-actions" style="display:none;">
+        <a href="account.html" class="btn btn-primary" id="btn-orders">
+            <i class="fas fa-shopping-bag"></i> View Orders
+        </a>
+        <a href="menu.html" class="btn btn-secondary">
+            <i class="fas fa-utensils"></i> Continue Shopping
+        </a>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const params = new URLSearchParams(window.location.search);
+
+    const pidx               = params.get('pidx');
+    const status             = params.get('status');
+    const transactionId      = params.get('transaction_id');
+    const amount             = params.get('amount');
+    const totalAmount        = params.get('total_amount');
+    const mobile             = params.get('mobile');
+    const purchaseOrderId    = params.get('purchase_order_id');
+    const purchaseOrderName  = params.get('purchase_order_name');
+
+    const iconEl     = document.getElementById('verify-icon');
+    const titleEl    = document.getElementById('verify-title');
+    const messageEl  = document.getElementById('verify-message');
+    const detailsEl  = document.getElementById('verify-details');
+    const actionsEl  = document.getElementById('verify-actions');
+
+    // Also check sessionStorage for orderId (set during checkout)
+    const savedOrderId = sessionStorage.getItem('khalti_order_id') || purchaseOrderId;
+
+    const token = localStorage.getItem('cloudbakes_token');
+
+    if (!pidx) {
+        showResult('failed', 'No Payment Found',
+            'No payment information was received. Please return to checkout and try again.',
+            null);
+        return;
+    }
+
+    // If Khalti already told us the user canceled, show immediately
+    if (status === 'User canceled') {
+        showResult('failed', 'Payment Cancelled',
+            'You cancelled the payment. Your order has been saved and you can retry payment later.',
+            { 'Order ID': shortId(savedOrderId), 'Status': 'Cancelled' });
+        // Still call verify to cancel the order on our backend
+        if (token) {
+            try {
+                await fetch('/api/khalti/verify', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ pidx, orderId: savedOrderId })
+                });
+            } catch (e) { /* silent */ }
+        }
+        return;
+    }
+
+    // Verify with our backend (which calls Khalti Lookup API)
+    if (!token) {
+        showResult('failed', 'Authentication Required',
+            'Please log in and check your order history for payment status.',
+            null);
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/khalti/verify', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ pidx, orderId: savedOrderId })
+        });
+
+        const data = await res.json();
+
+        if (data.success && data.status === 'Completed') {
+            const displayAmount = totalAmount
+                ? `NPR ${(parseInt(totalAmount) / 100).toFixed(0)}`
+                : amount
+                    ? `NPR ${(parseInt(amount) / 100).toFixed(0)}`
+                    : '—';
+
+            showResult('success', 'Payment Successful! 🎉',
+                'Your payment has been verified and your order is confirmed. Thank you for choosing CloudBake!',
+                {
+                    'Order ID':       shortId(data.orderId),
+                    'Transaction ID': data.transactionId || transactionId || '—',
+                    'Amount Paid':    displayAmount,
+                    'Paid Via':       mobile ? `Khalti (${mobile})` : 'Khalti',
+                    'Status':         '✅ Confirmed'
+                });
+
+            // Clear session storage
+            sessionStorage.removeItem('khalti_order_id');
+            sessionStorage.removeItem('khalti_pidx');
+
+        } else if (data.status === 'Pending') {
+            showResult('pending', 'Payment Pending',
+                data.message || 'Your payment is being processed. Please check your order history shortly.',
+                { 'Order ID': shortId(data.orderId), 'Status': '⏳ Pending' });
+
+        } else {
+            showResult('failed',
+                data.status === 'Expired' ? 'Payment Expired' : 'Payment Not Completed',
+                data.message || 'The payment was not completed. Please try again from your order history.',
+                {
+                    'Order ID': shortId(data.orderId),
+                    'Status':   data.status || 'Failed'
+                });
+        }
+
+    } catch (error) {
+        console.error('Verification error:', error);
+        showResult('failed', 'Verification Error',
+            'We could not verify your payment right now. Please check your order history or contact support.',
+            null);
+    }
+
+    function showResult(type, title, message, details) {
+        iconEl.className = `verify-icon ${type}`;
+
+        const icons = {
+            loading: '<i class="fas fa-circle-notch spinner"></i>',
+            success: '<i class="fas fa-check-circle"></i>',
+            failed:  '<i class="fas fa-times-circle"></i>',
+            pending: '<i class="fas fa-clock"></i>'
+        };
+        iconEl.innerHTML = icons[type] || icons.loading;
+
+        titleEl.textContent   = title;
+        messageEl.textContent = message;
+
+        if (details) {
+            detailsEl.style.display = 'block';
+            detailsEl.innerHTML = Object.entries(details).map(([label, value]) =>
+                `<div class="detail-row">
+                    <span class="detail-label">${label}</span>
+                    <span class="detail-value">${value || '—'}</span>
+                </div>`
+            ).join('');
+        }
+
+        actionsEl.style.display = 'flex';
+        actionsEl.style.justifyContent = 'center';
+        actionsEl.style.gap = '10px';
+        actionsEl.style.flexWrap = 'wrap';
+    }
+
+    function shortId(id) {
+        if (!id) return '—';
+        return '#' + String(id).slice(-8).toUpperCase();
+    }
+});
+</script>
+
+</body>
+</html>

@@ -448,28 +448,60 @@ class CheckoutManager {
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || 'Order failed. Please try again.');
 
-            this.clearCart();
-
-            // Khalti handling
+            // ── Khalti Payment Flow ──────────────────────────────────
             if (this.selectedPaymentMethod === 'Khalti') {
-                window.open('https://khalti.com/', '_blank');
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting to Khalti…';
+
+                try {
+                    const khaltiRes = await fetch('/api/khalti/initiate', {
+                        method:  'POST',
+                        headers: {
+                            'Content-Type':  'application/json',
+                            'Authorization': `Bearer ${this.token}`
+                        },
+                        body: JSON.stringify({
+                            orderId:   data._id,
+                            amount:    this.finalTotal,
+                            orderName: `CloudBake Order`
+                        })
+                    });
+
+                    const khaltiData = await khaltiRes.json();
+
+                    if (!khaltiRes.ok || !khaltiData.success) {
+                        const errMsg = khaltiData.message || 'Could not initiate Khalti payment.';
+                        // Show error but order is already placed as Processing
+                        this.showToast(errMsg + ' Your order is saved — you can retry payment.', 'error');
+                        submitBtn.disabled  = false;
+                        submitBtn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+                        return;
+                    }
+
+                    // Save order info for the return page to use
+                    sessionStorage.setItem('khalti_order_id', data._id);
+                    sessionStorage.setItem('khalti_pidx', khaltiData.pidx);
+
+                    this.clearCart();
+
+                    // Save contact info locally
+                    this.saveContactInfo(name, phone, street, city, zip);
+
+                    // Redirect user to Khalti payment portal
+                    window.location.href = khaltiData.payment_url;
+                    return;
+
+                } catch (khaltiErr) {
+                    console.error('Khalti initiation failed:', khaltiErr);
+                    this.showToast('Khalti connection failed. Your order is saved — you can retry from order history.', 'error');
+                    submitBtn.disabled  = false;
+                    submitBtn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+                    return;
+                }
             }
 
-            // Save contact & delivery info locally so user never has to enter it again
-            try {
-                const existing = this.safeParseJSON(localStorage.getItem('cloudbakes_user')) || {};
-                const updated = {
-                    ...existing,
-                    name,
-                    phone,
-                    address: street,
-                    city,
-                    postalCode: zip
-                };
-                localStorage.setItem('cloudbakes_user', JSON.stringify(updated));
-            } catch (saveErr) {
-                console.warn('Could not save user contact locally:', saveErr);
-            }
+            // ── COD / Default Flow ───────────────────────────────────
+            this.clearCart();
+            this.saveContactInfo(name, phone, street, city, zip);
 
             // Refresh user profile in background
             try {
@@ -497,6 +529,23 @@ class CheckoutManager {
             this.showToast(error.message || 'Something went wrong. Please try again.', 'error');
             submitBtn.disabled  = false;
             submitBtn.innerHTML = '<i class="fas fa-lock"></i> Place Order';
+        }
+    }
+
+    saveContactInfo(name, phone, street, city, zip) {
+        try {
+            const existing = this.safeParseJSON(localStorage.getItem('cloudbakes_user')) || {};
+            const updated = {
+                ...existing,
+                name,
+                phone,
+                address: street,
+                city,
+                postalCode: zip
+            };
+            localStorage.setItem('cloudbakes_user', JSON.stringify(updated));
+        } catch (saveErr) {
+            console.warn('Could not save user contact locally:', saveErr);
         }
     }
 

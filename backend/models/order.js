@@ -40,7 +40,10 @@ const orderSchema = new mongoose.Schema({
     promoCode:   { type: String, default: '' },
     discount:    { type: Number, default: 0 },
     paidAt:      { type: Date },
-    deliveredAt: { type: Date }
+    deliveredAt: { type: Date },
+    // Khalti payment fields
+    khaltiPidx:          { type: String, default: '' },
+    khaltiTransactionId: { type: String, default: '' }
 }, {
     timestamps: true   // adds createdAt + updatedAt automatically
 });

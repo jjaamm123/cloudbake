@@ -11,6 +11,7 @@ const productSchema = new mongoose.Schema({
     },
     image:       { type: String, required: true, trim: true },
     rating:      { type: Number, default: 4.5 },
+    numReviews:  { type: Number, default: 0 },
     isAvailable: { type: Boolean, default: true },
     isSpecial:   { type: Boolean, default: false },
 

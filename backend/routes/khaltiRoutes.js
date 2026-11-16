@@ -11,7 +11,7 @@ const FRONTEND_URL       = process.env.FRONTEND_URL       || 'http://localhost:5
 // Called from checkout.js after the order is created with paymentMethod "Khalti".
 // It initiates a Khalti e-Payment and returns the payment_url to redirect the user.
 router.post('/initiate', protect, async (req, res) => {
-    const { orderId, amount, orderName } = req.body;
+    const { orderId, amount, orderName, returnUrl, websiteUrl } = req.body;
 
     if (!orderId || !amount) {
         return res.status(400).json({ success: false, message: 'orderId and amount are required' });
@@ -34,9 +34,16 @@ router.post('/initiate', protect, async (req, res) => {
             return res.status(404).json({ success: false, message: 'Order not found' });
         }
 
+        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
+        const secretKey  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
+        const fallbackBase = process.env.FRONTEND_URL || 'http://localhost:5000';
+
+        const finalReturnUrl  = returnUrl  || `${fallbackBase}/payment-verify.html`;
+        const finalWebsiteUrl = websiteUrl || fallbackBase;
+
         const payload = {
-            return_url:          `${FRONTEND_URL}/payment-verify.html`,
-            website_url:         FRONTEND_URL,
+            return_url:          finalReturnUrl,
+            website_url:         finalWebsiteUrl,
             amount:              amountInPaisa,
             purchase_order_id:   orderId,
             purchase_order_name: orderName || `CloudBake Order #${String(orderId).slice(-8).toUpperCase()}`,
@@ -47,10 +54,10 @@ router.post('/initiate', protect, async (req, res) => {
             }
         };
 
-        const khaltiRes = await fetch(`${KHALTI_GATEWAY_URL}/epayment/initiate/`, {
+        const khaltiRes = await fetch(`${gatewayUrl}/epayment/initiate/`, {
             method:  'POST',
             headers: {
-                'Authorization': KHALTI_SECRET_KEY,
+                'Authorization': secretKey,
                 'Content-Type':  'application/json'
             },
             body: JSON.stringify(payload)
@@ -88,7 +95,8 @@ router.post('/initiate', protect, async (req, res) => {
 // ── POST /api/khalti/verify ───────────────────────────────────────────
 // Called from payment-verify.html after the user returns from Khalti.
 // Performs the lookup API call to confirm the payment status.
-router.post('/verify', protect, async (req, res) => {
+// Public route (no protect) because Khalti returns external users without bearer token.
+router.post('/verify', async (req, res) => {
     const { pidx, orderId } = req.body;
 
     if (!pidx) {
@@ -96,11 +104,14 @@ router.post('/verify', protect, async (req, res) => {
     }
 
     try {
+        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
+        const secretKey  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
+
         // Call Khalti Lookup API
-        const lookupRes = await fetch(`${KHALTI_GATEWAY_URL}/epayment/lookup/`, {
+        const lookupRes = await fetch(`${gatewayUrl}/epayment/lookup/`, {
             method:  'POST',
             headers: {
-                'Authorization': KHALTI_SECRET_KEY,
+                'Authorization': secretKey,
                 'Content-Type':  'application/json'
             },
             body: JSON.stringify({ pidx })
@@ -118,29 +129,45 @@ router.post('/verify', protect, async (req, res) => {
             order = await Order.findOne({ khaltiPidx: pidx });
         }
 
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: 'Order not found for this payment',
-                khaltiStatus: lookupData.status
-            });
-        }
-
         // Process based on Khalti status
         if (lookupData.status === 'Completed') {
-            order.isPaid              = true;
-            order.paidAt              = new Date();
-            order.khaltiTransactionId = lookupData.transaction_id || '';
-            order.status              = 'Confirmed';
-            await order.save();
+            if (order) {
+                order.isPaid              = true;
+                order.paidAt              = order.paidAt || new Date();
+                order.khaltiTransactionId = lookupData.transaction_id || order.khaltiTransactionId || '';
+                order.status              = 'Confirmed';
+                await order.save();
+            }
 
             return res.json({
                 success:       true,
                 message:       'Payment verified successfully',
                 status:        'Completed',
-                transactionId: lookupData.transaction_id,
-                orderId:       order._id,
-                amount:        lookupData.total_amount
+                transactionId: lookupData.transaction_id || (order ? order.khaltiTransactionId : ''),
+                orderId:       order ? order._id : (orderId || null),
+                amount:        lookupData.total_amount,
+                order: order ? {
+                    _id:                 order._id,
+                    orderItems:          order.orderItems,
+                    shippingAddress:     order.shippingAddress,
+                    totalPrice:          order.totalPrice,
+                    discount:            order.discount || 0,
+                    promoCode:           order.promoCode || '',
+                    paymentMethod:       order.paymentMethod || 'Khalti',
+                    isPaid:              order.isPaid,
+                    paidAt:              order.paidAt,
+                    createdAt:           order.createdAt,
+                    khaltiTransactionId: order.khaltiTransactionId || lookupData.transaction_id || '',
+                    khaltiPidx:          order.khaltiPidx || pidx,
+                    status:              order.status
+                } : null
+            });
+
+        } else if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: 'Order not found for this payment',
+                khaltiStatus: lookupData.status
             });
 
         } else if (lookupData.status === 'Pending') {
@@ -193,6 +220,39 @@ router.post('/verify', protect, async (req, res) => {
     } catch (error) {
         console.error('Khalti verification error:', error);
         return res.status(500).json({ success: false, message: 'Server error verifying payment' });
+    }
+});
+
+// ── GET /api/khalti/receipt/:orderId ──────────────────────────────────
+// Returns receipt data for a confirmed Khalti order (e.g. for re-rendering receipt or printing)
+router.get('/receipt/:orderId', async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.orderId);
+        if (!order) {
+            return res.status(404).json({ success: false, message: 'Order not found' });
+        }
+
+        return res.json({
+            success: true,
+            order: {
+                _id:                 order._id,
+                orderItems:          order.orderItems,
+                shippingAddress:     order.shippingAddress,
+                totalPrice:          order.totalPrice,
+                discount:            order.discount || 0,
+                promoCode:           order.promoCode || '',
+                paymentMethod:       order.paymentMethod,
+                isPaid:              order.isPaid,
+                paidAt:              order.paidAt,
+                createdAt:           order.createdAt,
+                khaltiTransactionId: order.khaltiTransactionId,
+                khaltiPidx:          order.khaltiPidx,
+                status:              order.status
+            }
+        });
+    } catch (error) {
+        console.error('Error fetching receipt:', error);
+        return res.status(500).json({ success: false, message: 'Server error retrieving receipt' });
     }
 });
 

@@ -3,93 +3,317 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CloudBake | Payment Verification</title>
+    <title>CloudBake | Payment Receipt</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/cart.css">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: 'Inter', sans-serif;
             min-height: 100vh;
+            background: linear-gradient(135deg, #fff5f7 0%, #ffecd2 100%);
+            color: #2c3e50;
+            padding: 30px 15px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #fff5f7 0%, #ffecd2 100%);
-            padding: 20px;
         }
 
-        .verify-card {
+        .container {
+            max-width: 760px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* ── Loading / Standard Status Card ────────────────────────────── */
+        .status-card {
             background: white;
             border-radius: 20px;
-            padding: 48px 40px;
-            max-width: 520px;
-            width: 100%;
+            padding: 44px 32px;
             text-align: center;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.08);
-            animation: slideUp 0.5s ease both;
+            box-shadow: 0 15px 45px rgba(0,0,0,0.06);
+            animation: slideUp 0.4s ease both;
+            margin-bottom: 30px;
         }
 
         @keyframes slideUp {
-            from { opacity: 0; transform: translateY(30px); }
+            from { opacity: 0; transform: translateY(20px); }
             to   { opacity: 1; transform: translateY(0); }
         }
 
         .verify-icon {
-            width: 80px;
-            height: 80px;
+            width: 76px;
+            height: 76px;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 24px;
-            font-size: 36px;
+            margin: 0 auto 20px;
+            font-size: 34px;
         }
         .verify-icon.loading  { background: #fff3e0; color: #e67e22; }
-        .verify-icon.success  { background: #e8f5e9; color: #2e7d32; }
         .verify-icon.failed   { background: #ffebee; color: #c62828; }
         .verify-icon.pending  { background: #e3f2fd; color: #1565c0; }
 
-        .verify-title {
-            font-size: 24px;
-            font-weight: 700;
-            color: #2c3e50;
-            margin-bottom: 10px;
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(360deg); }
         }
 
-        .verify-message {
-            font-size: 15px;
-            color: #666;
-            line-height: 1.6;
-            margin-bottom: 24px;
+        /* ── Official Khalti Digital Receipt ───────────────────────────── */
+        .receipt-card {
+            background: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(92, 45, 145, 0.08), 0 4px 16px rgba(0,0,0,0.04);
+            overflow: hidden;
+            border: 1px solid rgba(92, 45, 145, 0.12);
+            animation: slideUp 0.5s ease both;
+            margin-bottom: 35px;
         }
 
-        .verify-details {
-            background: #f8f9fa;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 24px;
-            text-align: left;
+        .receipt-header {
+            background: linear-gradient(135deg, #5C2D91 0%, #4A154B 100%);
+            color: white;
+            padding: 28px 32px;
+            position: relative;
         }
-        .verify-details .detail-row {
+
+        .receipt-header-top {
             display: flex;
             justify-content: space-between;
-            padding: 8px 0;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .receipt-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 22px;
+            font-weight: 700;
+            font-family: 'Playfair Display', serif;
+            letter-spacing: 0.5px;
+        }
+        .receipt-brand i { color: #ffb7c5; }
+
+        .khalti-auth-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(8px);
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+
+        .receipt-hero {
+            text-align: center;
+            padding: 10px 0 15px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #2ed573;
+            color: #ffffff;
+            padding: 6px 18px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            box-shadow: 0 4px 12px rgba(46, 213, 115, 0.3);
+            margin-bottom: 12px;
+        }
+
+        .receipt-amount-display {
+            font-size: 38px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+            margin-bottom: 4px;
+        }
+
+        .receipt-subtext {
+            color: rgba(255, 255, 255, 0.85);
             font-size: 14px;
+        }
+
+        /* ── Receipt Body ──────────────────────────────────────────────── */
+        .receipt-body {
+            padding: 32px;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            background: #fbf9fe;
+            border: 1px dashed #dcd3e8;
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 28px;
+        }
+
+        .meta-item {
+            font-size: 13px;
+        }
+        .meta-label {
+            color: #7f8c8d;
+            font-weight: 500;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .meta-value {
+            color: #2c3e50;
+            font-weight: 700;
+            word-break: break-all;
+        }
+
+        .parties-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 28px;
+            padding-bottom: 24px;
             border-bottom: 1px solid #eee;
         }
-        .verify-details .detail-row:last-child { border-bottom: none; }
-        .detail-label { color: #888; font-weight: 500; }
-        .detail-value { color: #2c3e50; font-weight: 600; }
+
+        .party-card {
+            background: #fdfdfd;
+            border: 1px solid #f0f0f0;
+            border-radius: 12px;
+            padding: 16px 18px;
+        }
+        .party-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: #5C2D91;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .party-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+        .party-detail {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        /* ── Products Table ────────────────────────────────────────────── */
+        .items-table-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .receipt-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+        }
+        .receipt-table th {
+            text-align: left;
+            padding: 10px 12px;
+            background: #f7f5fa;
+            color: #666;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #eae5f2;
+        }
+        .receipt-table td {
+            padding: 12px;
+            font-size: 14px;
+            color: #333;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .receipt-table td.text-right, .receipt-table th.text-right {
+            text-align: right;
+        }
+        .item-variant-tag {
+            display: inline-block;
+            font-size: 11px;
+            background: #f0ebf7;
+            color: #5C2D91;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 6px;
+            font-weight: 500;
+        }
+
+        /* ── Summary / Totals ──────────────────────────────────────────── */
+        .receipt-summary {
+            max-width: 300px;
+            margin-left: auto;
+            margin-bottom: 28px;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 14px;
+            color: #666;
+        }
+        .summary-row.total-row {
+            border-top: 2px solid #5C2D91;
+            margin-top: 6px;
+            padding-top: 10px;
+            font-size: 18px;
+            font-weight: 800;
+            color: #5C2D91;
+        }
+
+        /* ── Receipt Watermark Footer ──────────────────────────────────── */
+        .receipt-footer-watermark {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px dashed #e0e0e0;
+            color: #999;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        /* ── Actions ───────────────────────────────────────────────────── */
+        .receipt-actions {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 24px;
+        }
 
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 14px 28px;
+            padding: 12px 24px;
             border-radius: 12px;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: 600;
             cursor: pointer;
             border: none;
@@ -97,74 +321,202 @@
             transition: all 0.2s;
             font-family: inherit;
         }
+        .btn-khalti {
+            background: #5C2D91;
+            color: white;
+        }
+        .btn-khalti:hover {
+            background: #4A154B;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(92, 45, 145, 0.3);
+        }
         .btn-primary {
             background: linear-gradient(135deg, #ff8c42, #ff6b6b);
             color: white;
         }
-        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,107,107,0.3); }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(255, 107, 107, 0.3);
+        }
         .btn-secondary {
             background: #f0f0f0;
             color: #555;
-            margin-left: 10px;
         }
-        .btn-secondary:hover { background: #e0e0e0; }
-
-        .spinner {
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to   { transform: rotate(360deg); }
+        .btn-secondary:hover {
+            background: #e4e4e4;
         }
 
-        .khalti-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
+        /* ── Post-Purchase Recommendations Section ─────────────────────── */
+        .recommendations-section {
+            background: white;
+            border-radius: 20px;
+            padding: 32px 28px;
+            box-shadow: 0 10px 35px rgba(0,0,0,0.04);
+            margin-bottom: 30px;
+        }
+        .rec-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .rec-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 6px;
+        }
+        .rec-subtitle {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        .rec-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+        }
+
+        .rec-card {
+            background: #faf8fc;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid #f0eaf7;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.2s ease;
+        }
+        .rec-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+        }
+        .rec-img-wrap {
+            height: 130px;
+            overflow: hidden;
+            position: relative;
+        }
+        .rec-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .rec-badge {
+            position: absolute;
+            top: 8px;
+            left: 8px;
             background: #5C2D91;
             color: white;
-            padding: 6px 14px;
-            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 10px;
+            text-transform: uppercase;
+        }
+        .rec-info {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+        .rec-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+        .rec-reason {
+            font-size: 11px;
+            color: #8c7ae6;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .rec-footer {
+            margin-top: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .rec-price {
+            font-size: 14px;
+            font-weight: 700;
+            color: #ff8c42;
+        }
+        .rec-add-btn {
+            background: #ff8c42;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
             font-size: 12px;
             font-weight: 600;
-            margin-bottom: 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .rec-add-btn:hover { background: #ff7522; }
+
+        /* ── Print Stylesheet ─────────────────────────────────────────── */
+        @media print {
+            body {
+                background: white !important;
+                padding: 0 !important;
+            }
+            .no-print, .receipt-actions, .recommendations-section, .cart-overlay, .cart-drawer {
+                display: none !important;
+            }
+            .receipt-card {
+                box-shadow: none !important;
+                border: 1px solid #ccc !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .receipt-header {
+                background: #5C2D91 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
         }
 
-        @media (max-width: 480px) {
-            .verify-card { padding: 32px 24px; }
-            .verify-title { font-size: 20px; }
-            .btn { width: 100%; margin: 6px 0; }
-            .btn-secondary { margin-left: 0; }
+        @media (max-width: 600px) {
+            .parties-grid { grid-template-columns: 1fr; gap: 14px; }
+            .receipt-amount-display { font-size: 30px; }
+            .receipt-header, .receipt-body { padding: 22px 18px; }
         }
     </style>
 </head>
 <body>
 
-<div class="verify-card" id="verify-card">
-    <div class="khalti-badge">
-        <i class="fas fa-shield-alt"></i> Khalti Payment
+<div class="container">
+    <!-- Initial Loading / Error Status Card -->
+    <div class="status-card" id="status-card">
+        <div class="verify-icon loading" id="verify-icon">
+            <i class="fas fa-circle-notch spinner"></i>
+        </div>
+        <h1 class="verify-title" id="verify-title" style="font-size:22px; font-weight:700; margin-bottom:8px;">Verifying Payment…</h1>
+        <p class="verify-message" id="verify-message" style="color:#666; font-size:14px; line-height:1.5; margin-bottom:18px;">
+            Please wait while we confirm your payment with Khalti. Do not refresh this page.
+        </p>
+        <div id="status-actions" style="display:none;" class="receipt-actions">
+            <a href="account.html" class="btn btn-primary"><i class="fas fa-shopping-bag"></i> View Orders</a>
+            <a href="menu.html" class="btn btn-secondary"><i class="fas fa-utensils"></i> Back to Menu</a>
+        </div>
     </div>
 
-    <div class="verify-icon loading" id="verify-icon">
-        <i class="fas fa-circle-notch spinner"></i>
-    </div>
+    <!-- Official Khalti Receipt Container (Rendered on Completed Payment) -->
+    <div id="receipt-container" style="display:none;"></div>
 
-    <h1 class="verify-title" id="verify-title">Verifying Payment…</h1>
-    <p class="verify-message" id="verify-message">
-        Please wait while we confirm your payment with Khalti. Do not close this page.
-    </p>
-
-    <div class="verify-details" id="verify-details" style="display:none;"></div>
-
-    <div id="verify-actions" style="display:none;">
-        <a href="account.html" class="btn btn-primary" id="btn-orders">
-            <i class="fas fa-shopping-bag"></i> View Orders
-        </a>
-        <a href="menu.html" class="btn btn-secondary">
-            <i class="fas fa-utensils"></i> Continue Shopping
-        </a>
+    <!-- Post-Purchase "You May Also Like" Recommendations -->
+    <div class="recommendations-section no-print" id="post-purchase-rec" style="display:none;">
+        <div class="rec-header">
+            <h2 class="rec-title">You May Also Like</h2>
+            <p class="rec-subtitle">Handcrafted bakery favorites freshly baked for your next sweet craving</p>
+        </div>
+        <div class="rec-grid" id="rec-grid">
+            <!-- Dynamically populated via API -->
+        </div>
     </div>
 </div>
+
+<!-- Load global cart for quick Add-to-Cart actions -->
+<script src="js/cart.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
@@ -173,147 +525,340 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pidx               = params.get('pidx');
     const status             = params.get('status');
     const transactionId      = params.get('transaction_id');
-    const amount             = params.get('amount');
-    const totalAmount        = params.get('total_amount');
-    const mobile             = params.get('mobile');
+    const amountParam        = params.get('amount');
+    const totalAmountParam   = params.get('total_amount');
+    const mobileParam        = params.get('mobile');
     const purchaseOrderId    = params.get('purchase_order_id');
-    const purchaseOrderName  = params.get('purchase_order_name');
 
-    const iconEl     = document.getElementById('verify-icon');
-    const titleEl    = document.getElementById('verify-title');
-    const messageEl  = document.getElementById('verify-message');
-    const detailsEl  = document.getElementById('verify-details');
-    const actionsEl  = document.getElementById('verify-actions');
+    const statusCardEl   = document.getElementById('status-card');
+    const iconEl         = document.getElementById('verify-icon');
+    const titleEl        = document.getElementById('verify-title');
+    const messageEl      = document.getElementById('verify-message');
+    const statusActions  = document.getElementById('status-actions');
+    const receiptContainer = document.getElementById('receipt-container');
+    const recSection     = document.getElementById('post-purchase-rec');
 
-    // Also check sessionStorage for orderId (set during checkout)
     const savedOrderId = sessionStorage.getItem('khalti_order_id') || purchaseOrderId;
-
     const token = localStorage.getItem('cloudbakes_token');
 
-    if (!pidx) {
-        showResult('failed', 'No Payment Found',
-            'No payment information was received. Please return to checkout and try again.',
-            null);
+    if (!pidx && !savedOrderId) {
+        showError('No Payment Found', 'No transaction details were received. Please return to the menu or check your orders.');
         return;
     }
 
-    // If Khalti already told us the user canceled, show immediately
+    // If Khalti reported user cancellation directly in URL parameters
     if (status === 'User canceled') {
-        showResult('failed', 'Payment Cancelled',
-            'You cancelled the payment. Your order has been saved and you can retry payment later.',
-            { 'Order ID': shortId(savedOrderId), 'Status': 'Cancelled' });
-        // Still call verify to cancel the order on our backend
-        if (token) {
-            try {
-                await fetch('/api/khalti/verify', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
-                    body: JSON.stringify({ pidx, orderId: savedOrderId })
-                });
-            } catch (e) { /* silent */ }
-        }
+        showError('Payment Cancelled', 'You cancelled the payment on Khalti. Your order remains saved in your account history.');
+        // Notify backend to update order status
+        try {
+            await fetch('/api/khalti/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pidx, orderId: savedOrderId })
+            });
+        } catch (e) {}
         return;
     }
 
-    // Verify with our backend (which calls Khalti Lookup API)
-    if (!token) {
-        showResult('failed', 'Authentication Required',
-            'Please log in and check your order history for payment status.',
-            null);
-        return;
-    }
-
+    // Verify payment with backend Khalti verification endpoint
     try {
+        const verifyHeaders = { 'Content-Type': 'application/json' };
+        if (token) verifyHeaders['Authorization'] = `Bearer ${token}`;
+
         const res = await fetch('/api/khalti/verify', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            headers: verifyHeaders,
             body: JSON.stringify({ pidx, orderId: savedOrderId })
         });
 
         const data = await res.json();
 
         if (data.success && data.status === 'Completed') {
-            const displayAmount = totalAmount
-                ? `NPR ${(parseInt(totalAmount) / 100).toFixed(0)}`
-                : amount
-                    ? `NPR ${(parseInt(amount) / 100).toFixed(0)}`
-                    : '—';
+            // Hide initial loading card
+            statusCardEl.style.display = 'none';
 
-            showResult('success', 'Payment Successful! 🎉',
-                'Your payment has been verified and your order is confirmed. Thank you for choosing CloudBake!',
-                {
-                    'Order ID':       shortId(data.orderId),
-                    'Transaction ID': data.transactionId || transactionId || '—',
-                    'Amount Paid':    displayAmount,
-                    'Paid Via':       mobile ? `Khalti (${mobile})` : 'Khalti',
-                    'Status':         '✅ Confirmed'
-                });
-
-            // Clear session storage
+            // Clean up session storage
             sessionStorage.removeItem('khalti_order_id');
             sessionStorage.removeItem('khalti_pidx');
 
+            // Render full Khalti Payment Receipt
+            renderKhaltiReceipt(data);
+
+            // Load and render post-purchase recommendations
+            loadPostPurchaseRecommendations();
+
         } else if (data.status === 'Pending') {
-            showResult('pending', 'Payment Pending',
-                data.message || 'Your payment is being processed. Please check your order history shortly.',
-                { 'Order ID': shortId(data.orderId), 'Status': '⏳ Pending' });
-
+            iconEl.className = 'verify-icon pending';
+            iconEl.innerHTML = '<i class="fas fa-clock"></i>';
+            titleEl.textContent = 'Payment Processing';
+            messageEl.textContent = data.message || 'Khalti is still processing this transaction. Please check your order history shortly.';
+            statusActions.style.display = 'flex';
         } else {
-            showResult('failed',
-                data.status === 'Expired' ? 'Payment Expired' : 'Payment Not Completed',
-                data.message || 'The payment was not completed. Please try again from your order history.',
-                {
-                    'Order ID': shortId(data.orderId),
-                    'Status':   data.status || 'Failed'
-                });
+            showError(
+                data.status === 'Expired' ? 'Payment Link Expired' : 'Payment Not Completed',
+                data.message || 'The transaction could not be completed. You can retry from your account order history.'
+            );
         }
-
-    } catch (error) {
-        console.error('Verification error:', error);
-        showResult('failed', 'Verification Error',
-            'We could not verify your payment right now. Please check your order history or contact support.',
-            null);
+    } catch (err) {
+        console.error('Payment verification error:', err);
+        showError('Verification Error', 'Could not communicate with the payment server. Please verify your order in your account.');
     }
 
-    function showResult(type, title, message, details) {
-        iconEl.className = `verify-icon ${type}`;
-
-        const icons = {
-            loading: '<i class="fas fa-circle-notch spinner"></i>',
-            success: '<i class="fas fa-check-circle"></i>',
-            failed:  '<i class="fas fa-times-circle"></i>',
-            pending: '<i class="fas fa-clock"></i>'
-        };
-        iconEl.innerHTML = icons[type] || icons.loading;
-
-        titleEl.textContent   = title;
+    function showError(title, message) {
+        iconEl.className = 'verify-icon failed';
+        iconEl.innerHTML = '<i class="fas fa-times-circle"></i>';
+        titleEl.textContent = title;
         messageEl.textContent = message;
-
-        if (details) {
-            detailsEl.style.display = 'block';
-            detailsEl.innerHTML = Object.entries(details).map(([label, value]) =>
-                `<div class="detail-row">
-                    <span class="detail-label">${label}</span>
-                    <span class="detail-value">${value || '—'}</span>
-                </div>`
-            ).join('');
-        }
-
-        actionsEl.style.display = 'flex';
-        actionsEl.style.justifyContent = 'center';
-        actionsEl.style.gap = '10px';
-        actionsEl.style.flexWrap = 'wrap';
+        statusActions.style.display = 'flex';
     }
 
-    function shortId(id) {
-        if (!id) return '—';
-        return '#' + String(id).slice(-8).toUpperCase();
+    // ── Render Khalti Payment Receipt ──────────────────────────────────
+    function renderKhaltiReceipt(data) {
+        const order = data.order || {};
+        const items = order.orderItems || [];
+        const shipping = order.shippingAddress || {};
+
+        const customerName  = shipping.name  || 'Valued Customer';
+        const customerPhone = shipping.phone || mobileParam || '—';
+        const customerEmail = (order.user && order.user.email) || '—';
+        const addressStr    = [shipping.address, shipping.city, shipping.postalCode].filter(Boolean).join(', ') || 'Kathmandu, Nepal';
+
+        const finalTxnId = data.transactionId || transactionId || order.khaltiTransactionId || 'TXN-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+        const finalPidx  = pidx || order.khaltiPidx || '—';
+
+        // Calculate amounts (total is in NPR)
+        const totalPaidNPR = data.amount
+            ? (data.amount / 100).toFixed(2)
+            : order.totalPrice
+                ? Number(order.totalPrice).toFixed(2)
+                : '0.00';
+
+        const dateFormatted = order.paidAt
+            ? new Date(order.paidAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+            : new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+        // Build itemized table rows
+        let itemsRows = '';
+        if (items.length > 0) {
+            itemsRows = items.map(it => {
+                const variantTag = it.variant ? `<span class="item-variant-tag">${it.variant}</span>` : '';
+                const lineTotal = (Number(it.price) * Number(it.qty)).toFixed(0);
+                return `
+                    <tr>
+                        <td>
+                            <strong>${it.name}</strong>${variantTag}
+                        </td>
+                        <td class="text-right">Rs ${Number(it.price).toFixed(0)}</td>
+                        <td class="text-right">${it.qty}</td>
+                        <td class="text-right"><strong>Rs ${lineTotal}</strong></td>
+                    </tr>
+                `;
+            }).join('');
+        } else {
+            itemsRows = `
+                <tr>
+                    <td colspan="4" style="text-align:center; color:#888;">Order items confirmed #${String(order._id || data.orderId || '').slice(-8).toUpperCase()}</td>
+                </tr>
+            `;
+        }
+
+        const subtotalCalc = items.reduce((sum, it) => sum + (Number(it.price) * Number(it.qty)), 0);
+        const discountVal = Number(order.discount || 0);
+
+        receiptContainer.innerHTML = `
+            <div class="receipt-card">
+                <!-- Header -->
+                <div class="receipt-header">
+                    <div class="receipt-header-top">
+                        <div class="receipt-brand">
+                            <i class="fas fa-cloud"></i> CloudBake
+                        </div>
+                        <div class="khalti-auth-tag">
+                            <i class="fas fa-shield-alt" style="color:#2ed573;"></i>
+                            Khalti Verified e-Payment
+                        </div>
+                    </div>
+                    <div class="receipt-hero">
+                        <div class="status-pill">
+                            <i class="fas fa-check-circle"></i> Payment Successful
+                        </div>
+                        <div class="receipt-amount-display">NPR ${totalPaidNPR}</div>
+                        <p class="receipt-subtext">Transaction Completed & Confirmed</p>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="receipt-body">
+                    <!-- Metadata Grid -->
+                    <div class="meta-grid">
+                        <div class="meta-item">
+                            <div class="meta-label"><i class="fas fa-hashtag"></i> Transaction ID</div>
+                            <div class="meta-value">${finalTxnId}</div>
+                        </div>
+                        <div class="meta-item">
+                            <div class="meta-label"><i class="fas fa-receipt"></i> Order Number</div>
+                            <div class="meta-value">#${String(order._id || data.orderId || '').slice(-8).toUpperCase()}</div>
+                        </div>
+                        <div class="meta-item">
+                            <div class="meta-label"><i class="far fa-calendar-alt"></i> Date & Time</div>
+                            <div class="meta-value">${dateFormatted}</div>
+                        </div>
+                        <div class="meta-item">
+                            <div class="meta-label"><i class="fas fa-wallet"></i> Payment Channel</div>
+                            <div class="meta-value">Khalti Web Checkout</div>
+                        </div>
+                    </div>
+
+                    <!-- Customer & Merchant Details -->
+                    <div class="parties-grid">
+                        <!-- Sender / Customer -->
+                        <div class="party-card">
+                            <div class="party-title"><i class="fas fa-user"></i> Customer Details</div>
+                            <div class="party-name">${customerName}</div>
+                            <div class="party-detail"><i class="fas fa-phone-alt"></i> ${customerPhone}</div>
+                            ${customerEmail !== '—' ? `<div class="party-detail"><i class="fas fa-envelope"></i> ${customerEmail}</div>` : ''}
+                            <div class="party-detail"><i class="fas fa-map-marker-alt"></i> ${addressStr}</div>
+                        </div>
+
+                        <!-- Receiver / Merchant -->
+                        <div class="party-card">
+                            <div class="party-title"><i class="fas fa-store"></i> Merchant Details</div>
+                            <div class="party-name">CloudBake Artisanal Bakery</div>
+                            <div class="party-detail"><strong>PAN:</strong> 609823145</div>
+                            <div class="party-detail">New Baneshwor, Kathmandu, Nepal</div>
+                            <div class="party-detail">support@cloudbake.com | +977-9800000000</div>
+                        </div>
+                    </div>
+
+                    <!-- Items Table -->
+                    <div class="items-table-title">
+                        <i class="fas fa-box-open" style="color:#5C2D91;"></i> Purchased Items
+                    </div>
+                    <table class="receipt-table">
+                        <thead>
+                            <tr>
+                                <th>Item Details</th>
+                                <th class="text-right">Unit Price</th>
+                                <th class="text-right">Qty</th>
+                                <th class="text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${itemsRows}
+                        </tbody>
+                    </table>
+
+                    <!-- Financial Summary -->
+                    <div class="receipt-summary">
+                        <div class="summary-row">
+                            <span>Subtotal:</span>
+                            <span>Rs ${subtotalCalc.toFixed(0)}</span>
+                        </div>
+                        ${discountVal > 0 ? `
+                        <div class="summary-row" style="color:#2ed573;">
+                            <span>Promo Discount:</span>
+                            <span>- Rs ${discountVal.toFixed(0)}</span>
+                        </div>` : ''}
+                        <div class="summary-row">
+                            <span>Delivery Fee:</span>
+                            <span style="color:#2ed573; font-weight:600;">FREE</span>
+                        </div>
+                        <div class="summary-row total-row">
+                            <span>Total Paid:</span>
+                            <span>NPR ${totalPaidNPR}</span>
+                        </div>
+                    </div>
+
+                    <!-- Watermark / Footer note -->
+                    <div class="receipt-footer-watermark">
+                        <p><i class="fas fa-lock"></i> Official electronic payment receipt issued via Khalti e-Payment Gateway (KPG-2).</p>
+                        <p>Thank you for choosing CloudBake. Fresh artisanal treats baked with love!</p>
+                    </div>
+
+                    <!-- Action buttons -->
+                    <div class="receipt-actions no-print">
+                        <button class="btn btn-khalti" onclick="window.print()">
+                            <i class="fas fa-print"></i> Print / Save Receipt
+                        </button>
+                        <a href="account.html" class="btn btn-primary">
+                            <i class="fas fa-shopping-bag"></i> View Order History
+                        </a>
+                        <a href="menu.html" class="btn btn-secondary">
+                            <i class="fas fa-utensils"></i> Continue Shopping
+                        </a>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        receiptContainer.style.display = 'block';
+    }
+
+    // ── Load Post-Purchase Related Recommendations ─────────────────────
+    async function loadPostPurchaseRecommendations() {
+        try {
+            const token = localStorage.getItem('cloudbakes_token');
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+
+            const res = await fetch('/api/products/recommendations/personalized', { headers });
+            const data = await res.json();
+
+            if (data.success && data.recommendations && data.recommendations.length > 0) {
+                const recGrid = document.getElementById('rec-grid');
+                recGrid.innerHTML = '';
+
+                // Display up to 4 recommendations
+                data.recommendations.slice(0, 4).forEach(item => {
+                    const price = item.piecePrice || item.price || 150;
+                    const card = document.createElement('div');
+                    card.className = 'rec-card';
+                    card.innerHTML = `
+                        <div class="rec-img-wrap">
+                            <img src="${item.image}" alt="${item.name}" onerror="this.src='img/donuts.jpg'">
+                            <span class="rec-badge">${item.affinityTag || 'Recommended'}</span>
+                        </div>
+                        <div class="rec-info">
+                            <h4 class="rec-name">${item.name}</h4>
+                            <span class="rec-reason">${item.recommendationReason || 'Popular bakery favorite'}</span>
+                            <div class="rec-footer">
+                                <span class="rec-price">Rs ${price}</span>
+                                <button class="rec-add-btn" data-id="${item._id}" data-name="${item.name}" data-price="${price}" data-image="${item.image}">
+                                    <i class="fas fa-plus"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    `;
+
+                    // Wire up Add-to-cart button
+                    const btn = card.querySelector('.rec-add-btn');
+                    btn.addEventListener('click', () => {
+                        if (window.cartSystem) {
+                            window.cartSystem.addItem({
+                                id: item._id,
+                                name: item.name,
+                                image: item.image,
+                                price: `Rs ${price}`,
+                                quantity: 1,
+                                variant: item.sellAsPiece ? 'piece' : ''
+                            });
+                            btn.innerHTML = '<i class="fas fa-check"></i> Added';
+                            btn.style.background = '#2ed573';
+                            setTimeout(() => {
+                                btn.innerHTML = '<i class="fas fa-plus"></i> Add';
+                                btn.style.background = '#ff8c42';
+                            }, 1500);
+                        }
+                    });
+
+                    recGrid.appendChild(card);
+                });
+
+                recSection.style.display = 'block';
+            }
+        } catch (err) {
+            console.error('Failed to load post-purchase recommendations:', err);
+        }
     }
 });
 </script>

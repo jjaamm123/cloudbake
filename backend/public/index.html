@@ -75,21 +75,28 @@
                     <div class="stat">
                         <i class="fas fa-star"></i>
                         <div>
-                            <h3>4.9</h3>
+                            <h3 id="stat-rating">4.9</h3>
                             <p>Customer Rating</p>
                         </div>
                     </div>
                     <div class="stat">
-                        <i class="fas fa-truck"></i>
+                        <i class="fas fa-shopping-bag"></i>
                         <div>
-                            <h3>30min</h3>
-                            <p>Fast Delivery</p>
+                            <h3 id="stat-orders">0</h3>
+                            <p>Successful Orders</p>
+                        </div>
+                    </div>
+                    <div class="stat">
+                        <i class="fas fa-users"></i>
+                        <div>
+                            <h3 id="stat-customers">0</h3>
+                            <p>Registered Foodies</p>
                         </div>
                     </div>
                     <div class="stat">
                         <i class="fas fa-heart"></i>
                         <div>
-                            <h3>500+</h3>
+                            <h3 id="stat-happy-customers">0</h3>
                             <p>Happy Customers</p>
                         </div>
                     </div>
@@ -119,6 +126,22 @@
                         onclick="window.location.href='menu.html'; return false;">
                         <i class="fas fa-magic"></i> Browse all items!
                     </a>
+        </div>
+    </section>
+
+    <!-- Just For You: AI & Behavioral Personalized Product Recommendations -->
+    <section class="just-for-you-section" id="just-for-you" style="padding: 70px 0; background: linear-gradient(180deg, #fff 0%, #fff9f6 100%);">
+        <div class="container">
+            <div class="section-header" style="text-align: center; margin-bottom: 35px;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background: rgba(92, 45, 145, 0.08); color: #5C2D91; padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.8px;">
+                    <i class="fas fa-sparkles"></i> <span id="jfy-tag">Personalized For You</span>
+                </div>
+                <h2 class="section-title">Just For <span class="highlight">You</span></h2>
+                <p class="section-subtitle" id="jfy-subtitle">Handpicked treats matched to your tastes, orders, and favorites</p>
+            </div>
+            <div class="items-grid" id="just-for-you-container">
+                <!-- Dynamically populated via /api/products/recommendations/personalized -->
+            </div>
         </div>
     </section>
 

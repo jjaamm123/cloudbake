@@ -1,7 +1,9 @@
-const express = require('express');
-const dotenv = require('dotenv');
-const cors = require('cors');
 const path = require('path');
+const dotenv = require('dotenv');
+dotenv.config({ path: path.join(__dirname, '.env') }); 
+
+const express = require('express');
+const cors = require('cors');
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
@@ -10,10 +12,10 @@ const contactRoutes = require('./routes/contactRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const promoRoutes = require('./routes/promoRoutes');
 const khaltiRoutes = require('./routes/khaltiRoutes');
+const statsRoutes = require('./routes/statsRoutes');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
-dotenv.config({ path: path.join(__dirname, '.env') }); 
 connectDB(); 
 
 const app = express();
@@ -41,6 +43,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/promos', promoRoutes);
 app.use('/api/khalti', khaltiRoutes);
+app.use('/api/stats', statsRoutes);
 
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
@@ -63,6 +66,20 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
     app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+
+    // Also listen on port 5500 if free so any Live Server redirect or requests resolve seamlessly
+    if (Number(PORT) !== 5500) {
+        try {
+            const http = require('http');
+            const helperServer = http.createServer(app);
+            helperServer.listen(5500, () => {
+                console.log(`🌐 Also listening on port 5500 (Live Server compatibility helper)`);
+            });
+            helperServer.on('error', (err) => {
+                // If 5500 is in use, ignore cleanly
+            });
+        } catch (e) {}
+    }
 }
 
 // Required for Vercel

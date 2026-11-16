@@ -98,6 +98,11 @@ class CheckoutManager {
                 document.querySelectorAll('.payment-option').forEach(o => o.classList.remove('active'));
                 option.classList.add('active');
                 this.selectedPaymentMethod = option.dataset.method;
+
+                const hintEl = document.getElementById('khalti-test-hint');
+                if (hintEl) {
+                    hintEl.style.display = this.selectedPaymentMethod === 'Khalti' ? 'block' : 'none';
+                }
             });
         });
 
@@ -460,9 +465,11 @@ class CheckoutManager {
                             'Authorization': `Bearer ${this.token}`
                         },
                         body: JSON.stringify({
-                            orderId:   data._id,
-                            amount:    this.finalTotal,
-                            orderName: `CloudBake Order`
+                            orderId:    data._id,
+                            amount:     this.finalTotal,
+                            orderName:  `CloudBake Order`,
+                            returnUrl:  `${window.location.origin}/payment-verify.html`,
+                            websiteUrl: window.location.origin
                         })
                     });
 

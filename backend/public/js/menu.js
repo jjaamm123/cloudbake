@@ -212,9 +212,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             const btnDisabled = (isOutOfStock && !hasOptions) ? 'disabled style="background:#ccc;cursor:not-allowed;"' : '';
             const btnText     = (isOutOfStock && !hasOptions) ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
 
+            const starsHtml = getStarIcons(item.rating || 4.5);
+            const ratingScore = (item.rating || 4.5).toFixed(1);
+            const reviewCount = item.numReviews || 0;
+
             const card = document.createElement('div');
             card.className = 'menu-item';
             card.setAttribute('data-category', item.category || 'cakes');
+            card.setAttribute('data-id', item._id);
             card.style.opacity = cardOpacity;
 
             card.innerHTML = `
@@ -225,6 +230,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <div class="item-content">
                     <h3>${item.name}</h3>
                     <p>${item.description}</p>
+                    <div class="item-rating-row" data-id="${item._id}" style="display:flex;align-items:center;gap:6px;margin:8px 0 10px;cursor:pointer;" title="Click to view reviews or rate">
+                        <div class="stars" style="color:#ffb703;font-size:13px;">
+                            ${starsHtml}
+                        </div>
+                        <span class="rating-val" style="font-weight:700;color:#2c3e50;font-size:13px;">${ratingScore}</span>
+                        <span class="review-count-val" style="color:#888;font-size:12px;">(${reviewCount})</span>
+                        <span style="margin-left:auto;font-size:12px;color:#ff8c42;font-weight:600;display:flex;align-items:center;gap:4px;">
+                            <i class="far fa-comment-dots"></i> Reviews
+                        </span>
+                    </div>
                     ${stockBadge}
                     ${variantSelectHtml}
                     <div class="item-footer" style="margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -245,6 +260,21 @@ document.addEventListener('DOMContentLoaded', async () => {
                     </div>
                 </div>
             `;
+
+            // Track browsing history on item click
+            card.addEventListener('click', () => {
+                trackProductView(item._id);
+            });
+
+            // Wire up clicking reviews / rating row to open reviews modal
+            const ratingRow = card.querySelector('.item-rating-row');
+            if (ratingRow) {
+                ratingRow.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    trackProductView(item._id);
+                    openReviewsModal(item);
+                });
+            }
 
             // ── Wire up variant dropdown change ───────────────────────────
             const variantSel = card.querySelector('.variant-select');
@@ -433,6 +463,301 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         renderProducts(filtered);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // PRODUCT REVIEWS & RATING MODAL (FEATURE 3)
+    // ─────────────────────────────────────────────────────────────────────
+
+    function getStarIcons(rating) {
+        const r = Math.round((rating || 4.5) * 2) / 2;
+        let html = '';
+        for (let i = 1; i <= 5; i++) {
+            if (r >= i) {
+                html += '<i class="fas fa-star"></i>';
+            } else if (r >= i - 0.5) {
+                html += '<i class="fas fa-star-half-alt"></i>';
+            } else {
+                html += '<i class="far fa-star"></i>';
+            }
+        }
+        return html;
+    }
+
+    function trackProductView(productId) {
+        if (!productId) return;
+        try {
+            let viewed = JSON.parse(localStorage.getItem('cloudbake_viewed_products') || '[]');
+            viewed = viewed.filter(id => id !== productId.toString());
+            viewed.unshift(productId.toString());
+            localStorage.setItem('cloudbake_viewed_products', JSON.stringify(viewed.slice(0, 10)));
+        } catch (e) {}
+    }
+
+    async function openReviewsModal(item) {
+        const overlay = document.getElementById('review-modal-overlay');
+        const modalBody = document.getElementById('review-modal-body');
+        const closeBtn = document.getElementById('review-modal-close');
+        if (!overlay || !modalBody) return;
+
+        // Show overlay
+        overlay.classList.add('show');
+
+        // Close handlers
+        const closeModal = () => {
+            overlay.classList.remove('show');
+        };
+        if (closeBtn) closeBtn.onclick = closeModal;
+        overlay.onclick = (e) => {
+            if (e.target === overlay) closeModal();
+        };
+
+        const ratingVal = (item.rating || 4.5).toFixed(1);
+        const reviewCount = item.numReviews || 0;
+
+        modalBody.innerHTML = `
+            <!-- Product Summary Header -->
+            <div class="review-product-summary">
+                <img src="${item.image}" alt="${item.name}" class="review-product-img" onerror="this.src='https://via.placeholder.com/400x300?text=Cake'">
+                <div class="review-product-info">
+                    <h4>${item.name}</h4>
+                    <div class="review-rating-score">
+                        <span class="score-num" id="modal-score-num">${ratingVal}</span>
+                        <div class="stars" id="modal-score-stars">${getStarIcons(item.rating || 4.5)}</div>
+                        <span style="color:#888; font-size:12px;" id="modal-score-count">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Review Form Container -->
+            <div id="modal-review-form-container">
+                <div style="text-align:center; padding:15px; color:#888;">Checking review eligibility...</div>
+            </div>
+
+            <!-- Customer Reviews List -->
+            <div class="reviews-list-title">
+                <i class="fas fa-comments" style="color:#ff8c42;"></i> Customer Reviews
+            </div>
+            <div id="modal-reviews-list">
+                <div style="text-align:center; padding:15px; color:#888;">Loading reviews...</div>
+            </div>
+        `;
+
+        const token = localStorage.getItem('cloudbakes_token');
+        const formContainer = document.getElementById('modal-review-form-container');
+        const reviewsList = document.getElementById('modal-reviews-list');
+
+        // Step 1: Check eligibility
+        let canReview = false;
+        let existingReview = null;
+
+        if (token) {
+            try {
+                const canRes = await fetch(`/api/products/${item._id}/can-review`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (canRes.ok) {
+                    const canData = await canRes.json();
+                    canReview = canData.canReview;
+                    existingReview = canData.existingReview;
+                }
+            } catch (e) {
+                console.error('Error checking can-review:', e);
+            }
+        }
+
+        // Render Review Form or Notice
+        if (!token) {
+            formContainer.innerHTML = `
+                <div class="verified-alert" style="background:#fff8e7; border-color:#ffe3a8; color:#9c6500;">
+                    <i class="fas fa-lock" style="font-size:18px;"></i>
+                    <div>
+                        <strong>Sign in to leave a review:</strong> Only verified customers who have purchased this treat can submit ratings.
+                        <a href="login.html" style="color:#ff8c42; font-weight:700; margin-left:4px;">Log In</a>
+                    </div>
+                </div>
+            `;
+        } else if (!canReview) {
+            formContainer.innerHTML = `
+                <div class="verified-alert">
+                    <i class="fas fa-shield-alt" style="font-size:18px;"></i>
+                    <div>
+                        <strong>Verified Purchases Only:</strong> You haven't ordered this item yet. Purchase it to unlock rating and review privileges!
+                    </div>
+                </div>
+            `;
+        } else {
+            // Customer is eligible to rate!
+            let currentRating = existingReview ? existingReview.rating : 5;
+            const currentComment = existingReview ? (existingReview.comment || '') : '';
+            const submitLabel = existingReview ? 'Update My Review' : 'Submit Review';
+
+            formContainer.innerHTML = `
+                <div class="review-form-card">
+                    <div class="review-form-title">
+                        <i class="fas fa-edit" style="color:#ff8c42;"></i>
+                        ${existingReview ? 'Update Your Review' : 'Rate Your Experience'}
+                        <span class="verified-badge" style="margin-left:auto;"><i class="fas fa-check-circle"></i> Verified Buyer</span>
+                    </div>
+                    <div class="star-rating-select" id="star-picker">
+                        <i class="fas fa-star ${currentRating >= 1 ? 'active' : ''}" data-val="1"></i>
+                        <i class="fas fa-star ${currentRating >= 2 ? 'active' : ''}" data-val="2"></i>
+                        <i class="fas fa-star ${currentRating >= 3 ? 'active' : ''}" data-val="3"></i>
+                        <i class="fas fa-star ${currentRating >= 4 ? 'active' : ''}" data-val="4"></i>
+                        <i class="fas fa-star ${currentRating >= 5 ? 'active' : ''}" data-val="5"></i>
+                    </div>
+                    <textarea class="review-comment-input" id="review-comment-text" placeholder="Tell other foodies what you thought of the taste, freshness, and texture (optional)...">${currentComment}</textarea>
+                    <div style="display:flex; justify-content:flex-end;">
+                        <button class="review-submit-btn" id="modal-submit-review-btn">
+                            <i class="fas fa-paper-plane"></i> ${submitLabel}
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Wire star rating picker
+            const starPicker = document.getElementById('star-picker');
+            const stars = starPicker.querySelectorAll('i');
+
+            const updateStars = (val) => {
+                currentRating = val;
+                stars.forEach((s, idx) => {
+                    if (idx < val) s.classList.add('active');
+                    else s.classList.remove('active');
+                });
+            };
+
+            stars.forEach(s => {
+                const v = parseInt(s.dataset.val);
+                s.addEventListener('mouseover', () => {
+                    stars.forEach((st, idx) => {
+                        if (idx < v) st.classList.add('hover');
+                        else st.classList.remove('hover');
+                    });
+                });
+                s.addEventListener('mouseout', () => {
+                    stars.forEach(st => st.classList.remove('hover'));
+                });
+                s.addEventListener('click', () => {
+                    updateStars(v);
+                });
+            });
+
+            // Wire submit button
+            const submitBtn = document.getElementById('modal-submit-review-btn');
+            submitBtn.addEventListener('click', async () => {
+                const commentVal = document.getElementById('review-comment-text').value.trim();
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
+
+                try {
+                    const res = await fetch(`/api/products/${item._id}/reviews`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ rating: currentRating, comment: commentVal })
+                    });
+
+                    const data = await res.json();
+                    if (data.success) {
+                        showToast(data.message || 'Review submitted successfully!', 'success');
+
+                        // Update product memory and cache
+                        item.rating = data.newRating;
+                        item.numReviews = data.numReviews;
+                        const cachedIdx = allProducts.findIndex(p => p._id.toString() === item._id.toString());
+                        if (cachedIdx !== -1) {
+                            allProducts[cachedIdx].rating = data.newRating;
+                            allProducts[cachedIdx].numReviews = data.numReviews;
+                            localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(allProducts));
+                        }
+
+                        // Update UI in menu card
+                        const menuCard = document.querySelector(`.menu-item[data-id="${item._id}"]`);
+                        if (menuCard) {
+                            const starsEl = menuCard.querySelector('.item-rating-row .stars');
+                            const valEl = menuCard.querySelector('.rating-val');
+                            const countEl = menuCard.querySelector('.review-count-val');
+                            if (starsEl) starsEl.innerHTML = getStarIcons(data.newRating);
+                            if (valEl) valEl.textContent = Number(data.newRating).toFixed(1);
+                            if (countEl) countEl.textContent = `(${data.numReviews})`;
+                        }
+
+                        // Update modal summary
+                        document.getElementById('modal-score-num').textContent = Number(data.newRating).toFixed(1);
+                        document.getElementById('modal-score-stars').innerHTML = getStarIcons(data.newRating);
+                        document.getElementById('modal-score-count').textContent = `(${data.numReviews} reviews)`;
+
+                        // Refresh reviews list
+                        loadReviewsList(item._id);
+
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-check"></i> Submitted!';
+                        submitBtn.style.background = '#2ed573';
+                        setTimeout(() => {
+                            submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Update My Review';
+                            submitBtn.style.background = 'linear-gradient(135deg, #ff8c42, #ff6b6b)';
+                        }, 2000);
+                    } else {
+                        showToast(data.message || 'Failed to submit review', 'error');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Try Again';
+                    }
+                } catch (err) {
+                    console.error('Error submitting review:', err);
+                    showToast('Network error while saving review', 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Try Again';
+                }
+            });
+        }
+
+        // Step 2: Fetch and render customer reviews
+        async function loadReviewsList(productId) {
+            try {
+                const res = await fetch(`/api/products/${productId}/reviews`);
+                const data = await res.json();
+                const listEl = document.getElementById('modal-reviews-list');
+                if (!listEl) return;
+
+                if (data.success && data.reviews && data.reviews.length > 0) {
+                    listEl.innerHTML = data.reviews.map(r => {
+                        const stars = getStarIcons(r.rating);
+                        const dateStr = new Date(r.createdAt).toLocaleDateString('en-US', {
+                            month: 'short', day: 'numeric', year: 'numeric'
+                        });
+                        return `
+                            <div class="review-item">
+                                <div class="review-item-header">
+                                    <span class="reviewer-name">
+                                        <i class="fas fa-user-circle" style="color:#aaa;"></i> ${r.userName || 'Customer'}
+                                        <span class="verified-badge"><i class="fas fa-check-circle"></i> Verified Buyer</span>
+                                    </span>
+                                    <span class="review-item-date">${dateStr}</span>
+                                </div>
+                                <div class="review-item-stars">${stars}</div>
+                                ${r.comment ? `<div class="review-item-comment">"${r.comment}"</div>` : '<div class="review-item-comment" style="color:#999;font-style:italic;">Rated without written review</div>'}
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    listEl.innerHTML = `
+                        <div style="text-align:center; padding:24px 15px; color:#888;">
+                            <i class="far fa-star" style="font-size:28px; color:#ddd; margin-bottom:8px; display:block;"></i>
+                            No customer reviews yet. Be the first verified buyer to share your feedback!
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                console.error('Error loading reviews list:', e);
+                const listEl = document.getElementById('modal-reviews-list');
+                if (listEl) listEl.innerHTML = '<div style="color:#e74c3c; text-align:center; padding:15px;">Could not load reviews.</div>';
+            }
+        }
+
+        loadReviewsList(item._id);
     }
 
     // ─────────────────────────────────────────────────────────────────────

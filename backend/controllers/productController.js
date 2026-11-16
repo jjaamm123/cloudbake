@@ -1,5 +1,9 @@
 // controllers/productController.js
 const Product = require('../models/product');
+const Order = require('../models/order');
+const Review = require('../models/Review');
+const User = require('../models/user');
+const jwt = require('jsonwebtoken');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const connectDB = require('../config/db');
 
@@ -189,9 +193,382 @@ const searchProducts = async (req, res) => {
     return res.json({ products: resultProducts, mode });
 };
 
+// ─── PERSONALIZED RECOMMENDATIONS (AI & ALGORITHMIC) ──────────────────────────
+
+/**
+ * @route   GET /api/products/recommendations/personalized
+ * @desc    Personalized "Just For You" recommendations based on purchases, browsing, & ratings
+ * @access  Public / Optional Auth
+ */
+const getPersonalizedRecommendations = async (req, res) => {
+    try {
+        await connectDB();
+
+        // Check for optional Bearer token to identify the logged-in user
+        let user = null;
+        if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+            try {
+                const token = req.headers.authorization.split(' ')[1];
+                const decoded = jwt.verify(token, process.env.JWT_SECRET);
+                user = await User.findById(decoded.id).select('-password');
+            } catch (err) {
+                user = null; // Ignore invalid or expired token gracefully
+            }
+        }
+
+        // Fetch all active products
+        const allProducts = await Product.find({ isAvailable: { $ne: false } }).lean();
+        if (!allProducts || allProducts.length === 0) {
+            return res.json({ success: true, personalized: false, recommendations: [] });
+        }
+
+        // Parse recently viewed product IDs passed from client browsing history
+        let viewedIds = [];
+        if (req.query.viewedIds) {
+            try {
+                viewedIds = req.query.viewedIds.split(',').map(s => s.trim()).filter(Boolean);
+            } catch (e) {
+                viewedIds = [];
+            }
+        }
+
+        const categoryScores = {
+            'Cakes': 0,
+            'Pastries': 0,
+            'Donuts': 0,
+            'Breads': 0,
+            'Seasonal': 0
+        };
+
+        const purchasedProductIds = new Set();
+        const COMPLEMENTARY_MAP = {
+            'Cakes': ['Pastries', 'Donuts'],
+            'Pastries': ['Cakes', 'Breads'],
+            'Donuts': ['Pastries', 'Cakes'],
+            'Breads': ['Pastries', 'Seasonal'],
+            'Seasonal': ['Cakes', 'Pastries']
+        };
+
+        let hasHistory = false;
+
+        // 1. Gather purchase history if authenticated
+        if (user) {
+            const userOrders = await Order.find({
+                user: user._id,
+                status: { $ne: 'Cancelled' }
+            }).lean();
+
+            if (userOrders.length > 0) {
+                hasHistory = true;
+                userOrders.forEach(order => {
+                    (order.orderItems || []).forEach(item => {
+                        if (item.product) {
+                            purchasedProductIds.add(item.product.toString());
+                        }
+                        // Find product to record category interest
+                        const prod = allProducts.find(p =>
+                            (item.product && p._id.toString() === item.product.toString()) ||
+                            (item.name && p.name.toLowerCase() === item.name.toLowerCase())
+                        );
+                        if (prod && prod.category && categoryScores[prod.category] !== undefined) {
+                            categoryScores[prod.category] += (item.qty || 1) * 20;
+                        }
+                    });
+                });
+            }
+
+            // Also check customer's past 4-5 star reviews
+            const userReviews = await Review.find({ user: user._id, rating: { $gte: 4 } }).lean();
+            userReviews.forEach(rev => {
+                const prod = allProducts.find(p => p._id.toString() === rev.product.toString());
+                if (prod && prod.category && categoryScores[prod.category] !== undefined) {
+                    categoryScores[prod.category] += rev.rating * 5;
+                    hasHistory = true;
+                }
+            });
+        }
+
+        // 2. Incorporate client-side browsing history (viewedIds)
+        if (viewedIds.length > 0) {
+            viewedIds.forEach((vId, idx) => {
+                const prod = allProducts.find(p => p._id.toString() === vId);
+                if (prod && prod.category && categoryScores[prod.category] !== undefined) {
+                    // More recently viewed products carry higher weight
+                    const weight = Math.max(5, 20 - (idx * 3));
+                    categoryScores[prod.category] += weight;
+                    hasHistory = true;
+                }
+            });
+        }
+
+        // 3. Compute top category preference
+        let topCategory = null;
+        let highestCategoryScore = 0;
+        for (const [cat, score] of Object.entries(categoryScores)) {
+            if (score > highestCategoryScore) {
+                highestCategoryScore = score;
+                topCategory = cat;
+            }
+        }
+
+        // 4. Score each candidate product
+        const scoredProducts = allProducts.map(p => {
+            const pIdStr = p._id.toString();
+            let score = 0;
+            let reason = 'Bakery Favorite';
+            let tag = 'Popular';
+
+            // Base quality score from rating and review count
+            score += (p.rating || 4.5) * 6; // up to 30 pts
+            score += Math.min(p.numReviews || 0, 10) * 2; // up to 20 pts
+            if (p.isSpecial) score += 12;
+
+            if (hasHistory) {
+                const catScore = categoryScores[p.category] || 0;
+                if (catScore > 0) {
+                    score += Math.min(catScore, 60);
+                    reason = `Because you love ${p.category}`;
+                    tag = 'Just For You';
+                }
+
+                // Complementary category boost
+                if (topCategory && COMPLEMENTARY_MAP[topCategory]?.includes(p.category)) {
+                    score += 25;
+                    if (reason === 'Bakery Favorite') {
+                        reason = `Pairs deliciously with your taste for ${topCategory}`;
+                        tag = 'Perfect Pairing';
+                    }
+                }
+
+                // If user has already purchased this item, offer it as a favorite re-order
+                if (purchasedProductIds.has(pIdStr)) {
+                    score += 15;
+                    reason = 'Based on your previous orders';
+                    tag = 'Order Again';
+                } else if (catScore > 0) {
+                    // Discovery bonus for new items in favorite category
+                    score += 20;
+                    reason = `Handpicked treat in ${p.category} you might love`;
+                    tag = 'Recommended';
+                }
+            } else {
+                // Cold-start for brand new guests
+                if (p.rating >= 4.7) {
+                    reason = 'Top-rated bakery favorite';
+                    tag = 'Best Seller';
+                } else if (p.isSpecial) {
+                    reason = "Chef's special recommendation";
+                    tag = 'Special';
+                } else {
+                    reason = `Popular in ${p.category}`;
+                    tag = 'Trending';
+                }
+            }
+
+            return {
+                ...p,
+                score,
+                recommendationReason: reason,
+                affinityTag: tag
+            };
+        });
+
+        // 5. Sort by descending score
+        scoredProducts.sort((a, b) => b.score - a.score);
+
+        // Ensure category diversity: at most 3 items from any single category in top 6
+        const categoryCounts = {};
+        const finalRecommendations = [];
+        for (const item of scoredProducts) {
+            categoryCounts[item.category] = (categoryCounts[item.category] || 0);
+            if (categoryCounts[item.category] < 3 || finalRecommendations.length < 4) {
+                categoryCounts[item.category]++;
+                finalRecommendations.push(item);
+            }
+            if (finalRecommendations.length >= 6) break;
+        }
+
+        res.json({
+            success: true,
+            personalized: hasHistory,
+            topCategory: topCategory || null,
+            recommendations: finalRecommendations
+        });
+
+    } catch (error) {
+        console.error('Error generating recommendations:', error);
+        res.status(500).json({ success: false, message: 'Server error generating recommendations' });
+    }
+};
+
+// ─── PRODUCT RATING AND REVIEWS ───────────────────────────────────────────────
+
+/**
+ * @route   GET /api/products/:id/reviews
+ * @desc    Fetch all customer reviews for a product
+ * @access  Public
+ */
+const getProductReviews = async (req, res) => {
+    try {
+        await connectDB();
+        const productId = req.params.id;
+
+        const product = await Product.findById(productId).select('name rating numReviews');
+        if (!product) {
+            return res.status(404).json({ success: false, message: 'Product not found' });
+        }
+
+        const reviews = await Review.find({ product: productId })
+            .sort({ createdAt: -1 })
+            .lean();
+
+        res.json({
+            success: true,
+            productId: product._id,
+            productName: product.name,
+            averageRating: product.rating || 4.5,
+            numReviews: reviews.length,
+            reviews
+        });
+    } catch (error) {
+        console.error('Error fetching reviews:', error);
+        res.status(500).json({ success: false, message: 'Server error retrieving reviews' });
+    }
+};
+
+/**
+ * @route   GET /api/products/:id/can-review
+ * @desc    Check whether logged-in customer is eligible to review (verified purchase check)
+ * @access  Protected
+ */
+const checkCanReview = async (req, res) => {
+    try {
+        await connectDB();
+        const productId = req.params.id;
+        const userId = req.user._id;
+
+        const product = await Product.findById(productId);
+        if (!product) {
+            return res.status(404).json({ success: false, message: 'Product not found' });
+        }
+
+        // Verify the customer has purchased this product in a confirmed or active order
+        const purchase = await Order.findOne({
+            user: userId,
+            status: { $in: ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered'] },
+            $or: [
+                { 'orderItems.product': productId },
+                { 'orderItems.name': new RegExp(`^${product.name}`, 'i') }
+            ]
+        });
+
+        // Check if user has already submitted a review for this product
+        const existingReview = await Review.findOne({ product: productId, user: userId }).lean();
+
+        res.json({
+            success: true,
+            canReview: Boolean(purchase),
+            hasReviewed: Boolean(existingReview),
+            existingReview: existingReview || null
+        });
+    } catch (error) {
+        console.error('Error checking review eligibility:', error);
+        res.status(500).json({ success: false, message: 'Server error checking eligibility' });
+    }
+};
+
+/**
+ * @route   POST /api/products/:id/reviews
+ * @desc    Submit or update a rating & review (Verified purchasers only)
+ * @access  Protected
+ */
+const addOrUpdateReview = async (req, res) => {
+    try {
+        await connectDB();
+        const productId = req.params.id;
+        const userId = req.user._id;
+        const { rating, comment } = req.body;
+
+        const numRating = Number(rating);
+        if (!numRating || numRating < 1 || numRating > 5) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please provide a valid rating between 1 and 5 stars.'
+            });
+        }
+
+        const product = await Product.findById(productId);
+        if (!product) {
+            return res.status(404).json({ success: false, message: 'Product not found' });
+        }
+
+        // 1. Verified Purchase Check: Must have a completed or active order containing this product
+        const purchase = await Order.findOne({
+            user: userId,
+            status: { $in: ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered'] },
+            $or: [
+                { 'orderItems.product': productId },
+                { 'orderItems.name': new RegExp(`^${product.name}`, 'i') }
+            ]
+        });
+
+        if (!purchase) {
+            return res.status(403).json({
+                success: false,
+                message: 'Verified buyers only: You can only rate and review products you have purchased.'
+            });
+        }
+
+        // 2. Create or update the review
+        let review = await Review.findOne({ product: productId, user: userId });
+        const isUpdate = Boolean(review);
+
+        if (review) {
+            review.rating = numRating;
+            review.comment = comment ? comment.trim() : '';
+            review.userName = req.user.name || review.userName || 'Customer';
+            await review.save();
+        } else {
+            review = await Review.create({
+                product: productId,
+                user: userId,
+                userName: req.user.name || 'Customer',
+                rating: numRating,
+                comment: comment ? comment.trim() : ''
+            });
+        }
+
+        // 3. Automatically calculate and update the average product rating in the database
+        const allReviews = await Review.find({ product: productId });
+        const numReviews = allReviews.length;
+        const totalRatingSum = allReviews.reduce((sum, r) => sum + r.rating, 0);
+        const avgRating = parseFloat((totalRatingSum / numReviews).toFixed(1));
+
+        product.rating = avgRating;
+        product.numReviews = numReviews;
+        await product.save();
+
+        res.status(isUpdate ? 200 : 201).json({
+            success: true,
+            message: isUpdate ? 'Your review has been updated successfully.' : 'Thank you! Your review has been submitted.',
+            review,
+            newRating: avgRating,
+            numReviews
+        });
+
+    } catch (error) {
+        console.error('Error submitting review:', error);
+        res.status(500).json({ success: false, message: 'Server error submitting review' });
+    }
+};
+
 // ─── EXPORTS ──────────────────────────────────────────────────────────────────
 
 module.exports = {
     getAllProducts,
     searchProducts,
+    getPersonalizedRecommendations,
+    getProductReviews,
+    checkCanReview,
+    addOrUpdateReview
 };

@@ -7,7 +7,11 @@ node_modules/
 
 # Env
 .env
+backend/.env
+
+# Agents & AI Tooling
+.agents/
+skills-lock.json
 
 # OS
 .DS_Store
-

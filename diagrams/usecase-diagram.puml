@@ -1,0 +1,140 @@
+@startuml CloudBake_UseCase_Diagram
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam handwritten false
+skinparam packageStyle rectangle
+
+skinparam actor {
+    BackgroundColor #FFFFFF
+    BorderColor #2C3E50
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #2C3E50
+    BorderThickness 1.2
+    ArrowColor #2C3E50
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+}
+
+left to right direction
+
+' ==========================================
+' ACTORS
+' ==========================================
+actor "Guest / Visitor" as Guest
+actor "Customer" as Customer
+actor "Administrator" as Admin
+actor "Khalti Payment Gateway" as Khalti <<System>>
+
+' Inheritance: Customer is a specialized Guest
+Guest <|-- Customer
+
+' ==========================================
+' SYSTEM BOUNDARY
+' ==========================================
+rectangle "CloudBake E-Commerce Platform" {
+
+    ' Authentication & Profile Subsystem
+    package "User & Account Management" {
+        usecase "UC-1: Register New Account" as UC_Register
+        usecase "UC-2: User Authentication (Login/Logout)" as UC_Login
+        usecase "UC-3: Manage Profile & Address" as UC_Profile
+        usecase "UC-4: View Loyalty Tier & Points" as UC_Loyalty
+    }
+
+    ' Product Catalog & Discovery
+    package "Catalog & Discovery" {
+        usecase "UC-5: Browse Menu by Category" as UC_Browse
+        usecase "UC-6: Search Products (AI / Keyword)" as UC_Search
+        usecase "UC-7: View Product Details & Ratings" as UC_ViewProduct
+        usecase "UC-8: View Live Homepage Statistics" as UC_Stats
+        usecase "UC-9: View Personalized Recommendations\n('Just For You')" as UC_Recs
+    }
+
+    ' Cart & Ordering
+    package "Cart & Custom Orders" {
+        usecase "UC-10: Manage Shopping Cart" as UC_Cart
+        usecase "UC-11: Build Custom Cake Order" as UC_CustomCake
+        usecase "UC-12: Apply Promo Code" as UC_Promo
+        usecase "UC-13: Checkout Order" as UC_Checkout
+    }
+
+    ' Payment Processing
+    package "Payment Subsystem" {
+        usecase "UC-14: Pay via Cash on Delivery" as UC_COD
+        usecase "UC-15: Initiate Khalti e-Payment" as UC_KhaltiPay
+        usecase "UC-16: Verify Khalti Transaction" as UC_KhaltiVerify
+        usecase "UC-17: Generate Digital Receipt" as UC_Receipt
+    }
+
+    ' Post-Order & Feedback
+    package "Order History & Reviews" {
+        usecase "UC-18: View Order History & Status" as UC_OrderHistory
+        usecase "UC-19: Cancel Pending Order" as UC_CancelOrder
+        usecase "UC-20: Submit 5-Star Rating & Review" as UC_Review
+        usecase "UC-21: Check Verified Purchase" as UC_VerifyPurchase
+        usecase "UC-22: Send Contact Inquiry" as UC_Contact
+    }
+
+    ' Admin Subsystem
+    package "Store Administration" {
+        usecase "UC-23: Manage Product Catalog (CRUD)" as UC_AdminProducts
+        usecase "UC-24: Manage Orders & Update Status" as UC_AdminOrders
+        usecase "UC-25: Manage Custom Cake Quotes" as UC_AdminCustom
+        usecase "UC-26: Manage Promo Codes" as UC_AdminPromos
+        usecase "UC-27: View Sales & Database Analytics" as UC_AdminAnalytics
+        usecase "UC-28: Reply to Customer Messages" as UC_AdminMessages
+    }
+}
+
+' ==========================================
+' ACTOR ASSOCIATIONS
+' ==========================================
+
+' Guest Interactions
+Guest --> UC_Register
+Guest --> UC_Browse
+Guest --> UC_Search
+Guest --> UC_ViewProduct
+Guest --> UC_Stats
+Guest --> UC_Contact
+
+' Customer Interactions
+Customer --> UC_Login
+Customer --> UC_Profile
+Customer --> UC_Loyalty
+Customer --> UC_Recs
+Customer --> UC_Cart
+Customer --> UC_CustomCake
+Customer --> UC_Checkout
+Customer --> UC_OrderHistory
+Customer --> UC_CancelOrder
+Customer --> UC_Review
+
+' Payment Associations
+UC_Checkout <.. UC_Promo : <<extend>>
+UC_Checkout --> UC_COD
+UC_Checkout --> UC_KhaltiPay
+
+UC_KhaltiPay ..> UC_KhaltiVerify : <<include>>
+UC_KhaltiVerify ..> UC_Receipt : <<include>>
+UC_KhaltiVerify --> Khalti
+
+' Review Extension
+UC_Review ..> UC_VerifyPurchase : <<include>>
+
+' Admin Interactions
+Admin --> UC_Login
+Admin --> UC_AdminProducts
+Admin --> UC_AdminOrders
+Admin --> UC_AdminCustom
+Admin --> UC_AdminPromos
+Admin --> UC_AdminAnalytics
+Admin --> UC_AdminMessages
+
+@enduml

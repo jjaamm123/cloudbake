@@ -1,0 +1,245 @@
+@startuml CloudBake_Class_Diagram
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam handwritten false
+skinparam roundcorner 4
+skinparam classAttributeIconSize 0
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    ArrowColor #2C3E50
+    BorderColor #2C3E50
+    BorderThickness 1.2
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+    FontStyle normal
+}
+
+skinparam enum {
+    BackgroundColor #F8F9FA
+    BorderColor #4A5568
+}
+
+' ==========================================
+' ENUMERATIONS
+' ==========================================
+enum Role <<enumeration>> {
+    CUSTOMER
+    ADMIN
+    WHOLESALE
+}
+
+enum LoyaltyTier <<enumeration>> {
+    BRONZE
+    SILVER
+    GOLD
+    PLATINUM
+}
+
+enum ProductCategory <<enumeration>> {
+    CAKES
+    PASTRIES
+    DONUTS
+    BREADS
+    SEASONAL
+}
+
+enum OrderStatus <<enumeration>> {
+    PROCESSING
+    CONFIRMED
+    OUT_FOR_DELIVERY
+    DELIVERED
+    CANCELLED
+}
+
+enum PaymentMethod <<enumeration>> {
+    COD
+    KHALTI
+}
+
+enum CustomOrderStatus <<enumeration>> {
+    PENDING
+    CONFIRMED
+    BAKING
+    COMPLETED
+    CANCELLED
+}
+
+' ==========================================
+' ENTITY CLASSES
+' ==========================================
+
+class User <<entity>> {
+    - _id: ObjectId
+    + name: String
+    + email: String
+    - password: String
+    + phone: String
+    + address: String
+    + city: String
+    + postalCode: String
+    + role: Role
+    + points: Number
+    + tier: LoyaltyTier
+    + type: String
+    + isApprovedWholesale: Boolean
+    + businessName: String
+    + businessType: String
+    + businessPhone: String
+    + taxId: String
+    + createdAt: Date
+    --
+    + matchPassword(enteredPassword: String): Boolean
+    + calculateTier(): LoyaltyTier
+}
+
+class Product <<entity>> {
+    - _id: ObjectId
+    + name: String
+    + description: String
+    + category: ProductCategory
+    + image: String
+    + price: Number
+    + stock: Number
+    + rating: Number
+    + numReviews: Number
+    + isAvailable: Boolean
+    + isSpecial: Boolean
+    + sellAsPiece: Boolean
+    + piecePrice: Number
+    + pieceStock: Number
+    + sellAsWhole: Boolean
+    + wholePrice: Number
+    + wholeStock: Number
+    + createdAt: Date
+    --
+    + updateStock(quantity: Number): Boolean
+    + recalculateAverageRating(newRating: Number): Void
+}
+
+class Order <<entity>> {
+    - _id: ObjectId
+    + user: ObjectId
+    + orderItems: List<OrderItem>
+    + shippingAddress: ShippingAddress
+    + paymentMethod: PaymentMethod
+    + totalPrice: Number
+    + discount: Number
+    + promoCode: String
+    + isPaid: Boolean
+    + paidAt: Date
+    + isDelivered: Boolean
+    + deliveredAt: Date
+    + status: OrderStatus
+    + khaltiPidx: String
+    + khaltiTransactionId: String
+    + createdAt: Date
+    + updatedAt: Date
+    --
+    + markAsPaid(transactionId: String): Void
+    + cancelOrder(): Boolean
+}
+
+class OrderItem <<value object>> {
+    + name: String
+    + qty: Number
+    + price: Number
+    + image: String
+    + product: ObjectId
+    + variant: String
+}
+
+class ShippingAddress <<value object>> {
+    + name: String
+    + phone: String
+    + address: String
+    + city: String
+    + postalCode: String
+    + country: String
+}
+
+class Review <<entity>> {
+    - _id: ObjectId
+    + product: ObjectId
+    + user: ObjectId
+    + userName: String
+    + rating: Number
+    + comment: String
+    + createdAt: Date
+}
+
+class CustomOrder <<entity>> {
+    - _id: ObjectId
+    + customerName: String
+    + email: String
+    + phone: String
+    + orderMode: String
+    + flavor: String
+    + size: String
+    + layers: String
+    + icing: String
+    + fillings: String
+    + extras: String
+    + occasion: String
+    + tiers: String
+    + eventDate: String
+    + guestCount: String
+    + colorTheme: String
+    + specialRequest: String
+    + referenceImage: String
+    + basePrice: Number
+    + upgradesTotal: Number
+    + finalPrice: Number
+    + status: CustomOrderStatus
+    + createdAt: Date
+    --
+    + calculateQuote(): Number
+}
+
+class Promo <<entity>> {
+    - _id: ObjectId
+    + code: String
+    + discountPercentage: Number
+    + isActive: Boolean
+    + expirationDate: Date
+    + minimumSpend: Number
+    --
+    + isValid(cartTotal: Number): Boolean
+}
+
+class Message <<entity>> {
+    - _id: ObjectId
+    + name: String
+    + email: String
+    + message: String
+    + isRead: Boolean
+    + replied: Boolean
+    + replyText: String
+    + createdAt: Date
+    --
+    + markAsReplied(text: String): Void
+}
+
+' ==========================================
+' RELATIONSHIPS & ASSOCIATIONS
+' ==========================================
+
+User "1" --> "0..*" Order : places >
+User "1" --> "0..*" Review : writes >
+Product "1" <-- "0..*" Review : receives <
+
+Order "1" *-- "1..*" OrderItem : contains >
+Order "1" *-- "1" ShippingAddress : delivers to >
+OrderItem "0..*" --> "1" Product : references >
+
+Order "0..*" ..> "0..1" Promo : applies >
+
+User ..> Role
+User ..> LoyaltyTier
+Product ..> ProductCategory
+Order ..> OrderStatus
+Order ..> PaymentMethod
+CustomOrder ..> CustomOrderStatus
+
+@enduml

@@ -1,0 +1,64 @@
+@startuml CloudBake_ER_Diagram
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam handwritten false
+
+skinparam entity {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.5
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+    FontStyle bold
+}
+
+' Diamond arrangement matching user reference
+entity "products" as products {
+    * <u>product_id</u> : PK
+    --
+    name : String
+    category : String
+    price : Number
+    stock : Number
+    rating : Number
+}
+
+entity "users" as users {
+    * <u>user_id</u> : PK
+    --
+    fullname : String
+    email : String
+    phone_number : String
+    address : String
+    role : String
+}
+
+entity "orders" as orders {
+    * <u>order_id</u> : PK
+    --
+    user_id : FK
+    product_id : FK
+    total_amount : Number
+    payment_method : String
+    status : String
+}
+
+entity "ratings" as ratings {
+    * <u>rating_id</u> : PK
+    --
+    user_id : FK
+    product_id : FK
+    rating : Number
+    comment : String
+    created_at : Date
+}
+
+' Relationships & Cardinalities matching reference (1 to m)
+products ||--o{ orders : "can have (1 : m)"
+users ||--o{ orders : "booked by (1 : m)"
+
+products ||--o{ ratings : "can get (1 : m)"
+users ||--o{ ratings : "given by (1 : m)"
+
+@enduml

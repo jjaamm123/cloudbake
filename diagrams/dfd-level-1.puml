@@ -1,0 +1,62 @@
+@startuml CloudBake_DFD_Level_1
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.5
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+}
+
+skinparam package {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.2
+}
+
+skinparam database {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.2
+}
+
+rectangle "Admin" as Admin
+rectangle "User" as User
+
+rectangle "1.0\nLogin Management" as P1
+rectangle "2.0\nMenu Management" as P2
+rectangle "3.0\nView Management" as P3
+rectangle "4.0\nPayment Management" as P4
+
+database "Registered Users" as D1
+database "Bakery Items" as D2
+database "Orders & Payment" as D3
+
+' Flow 1.0 Login
+Admin --> P1 : request login
+P1 --> Admin : response
+User --> P1 : request login
+P1 --> User : response
+P1 <--> D1 : Stores / Retrieve data
+
+' Flow 2.0 Menu
+Admin --> P2 : Add bakery items
+P2 --> Admin : response
+P2 <--> D2 : Stores / Retrieve data
+
+' Flow 3.0 View
+User --> P3 : View Bakery items
+P3 --> User : data
+Admin --> P3 : View User/Admin/Items
+P3 <--> D2 : requests / Retrieve item data
+P3 <--> D1 : requests / Retrieve User data
+
+' Flow 4.0 Payment
+User --> P4 : Selects Item / Payment
+P4 --> User : response / receipt
+P4 <--> D3 : Stores / Retrieve data
+
+@enduml

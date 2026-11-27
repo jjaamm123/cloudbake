@@ -1,0 +1,34 @@
+@startuml CloudBake_DFD_Level_0
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+left to right direction
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.5
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 12
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #000000
+    BorderThickness 1.5
+    FontName "Segoe UI", Helvetica, Arial, sans-serif
+    FontSize 13
+    FontStyle bold
+}
+
+rectangle "Customer" as Customer
+usecase "0.0\nCloudBake\nBakery System" as System
+rectangle "Admin" as Admin
+
+Customer --> System : order products, payment, review
+System --> Customer : view bakery items, recommendations
+
+Admin --> System : add bakery items, update stock
+System --> Admin : view / manage orders, users, stats
+
+@enduml

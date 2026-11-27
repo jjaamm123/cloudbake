@@ -1,0 +1,134 @@
+@startuml CloudBake_Sequence_Diagram
+!theme plain
+autonumber
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam handwritten false
+skinparam roundcorner 4
+
+skinparam sequence {
+    ArrowColor #2C3E50
+    ActorBorderColor #2C3E50
+    LifeLineBorderColor #2C3E50
+    LifeLineBackgroundColor #F8F9FA
+    ParticipantBorderColor #2C3E50
+    ParticipantBackgroundColor #FFFFFF
+    ParticipantFontName "Segoe UI", Helvetica, Arial, sans-serif
+    ParticipantFontSize 12
+    ActorFontName "Segoe UI", Helvetica, Arial, sans-serif
+    ActorFontSize 12
+    GroupBorderColor #4A5568
+    GroupBackgroundColor #FAFAFA
+    GroupFontName "Segoe UI", Helvetica, Arial, sans-serif
+    GroupFontSize 11
+}
+
+actor "Customer" as Customer
+boundary "Frontend (Browser)\n[checkout.js / payment-verify.html]" as UI
+control "Backend Server\n[Express API Routes]" as API
+database "Database\n[MongoDB]" as DB
+entity "Khalti Gateway\n[v2 E-Payment API]" as Khalti
+
+== Phase 1: Order Placement & Payment Initiation ==
+
+Customer -> UI : Click "Place Order" (Payment: Khalti)
+activate UI
+
+UI -> API : POST /api/orders\n{orderItems, shippingAddress, paymentMethod: "Khalti"}
+activate API
+
+API -> DB : new Order().save()\n(status: 'Processing', isPaid: false)
+activate DB
+DB --> API : Order document created (orderId)
+deactivate DB
+
+API --> UI : 201 Created (orderId, totalPrice)
+deactivate API
+
+UI -> API : POST /api/khalti/initiate\n{orderId, amount, returnUrl, websiteUrl}
+activate API
+
+API -> DB : Order.findById(orderId)
+activate DB
+DB --> API : Order details & customer contact
+deactivate DB
+
+API -> Khalti : POST /epayment/initiate/\nHeaders: {Authorization: "Key <secret>"}\nBody: {amount, purchase_order_id, return_url, customer_info}
+activate Khalti
+
+Khalti --> API : 200 OK {pidx, payment_url, expires_at}
+deactivate Khalti
+
+API -> DB : Order.findByIdAndUpdate(orderId, {khaltiPidx: pidx})
+activate DB
+DB --> API : Order updated
+deactivate DB
+
+API --> UI : 200 OK {success: true, pidx, payment_url}
+deactivate API
+
+UI -> Customer : Redirect browser to Khalti payment_url
+deactivate UI
+
+== Phase 2: Payment Execution on Khalti Portal ==
+
+Customer -> Khalti : Authenticate with Mobile & Khalti MPIN / OTP
+activate Khalti
+Khalti -> Khalti : Validate OTP & Process Transaction Balance
+Khalti --> Customer : Authorize & Complete Transaction
+Customer -> Khalti : Confirm Payment Completion
+Khalti -> UI : HTTP GET redirect to return_url\n(?pidx=...&status=Completed&transaction_id=...)
+deactivate Khalti
+
+== Phase 3: Payment Verification & Receipt Generation ==
+
+activate UI
+UI -> UI : Extract pidx & transaction_id from URL params
+UI -> API : POST /api/khalti/verify\n{pidx, orderId}
+activate API
+
+API -> Khalti : POST /epayment/lookup/\nHeaders: {Authorization: "Key <secret>"}\nBody: {pidx}
+activate Khalti
+
+Khalti --> API : 200 OK {status: "Completed", transaction_id, total_amount}
+deactivate Khalti
+
+alt status == "Completed"
+
+    API -> DB : Order.findOneAndUpdate({khaltiPidx: pidx},\n{isPaid: true, paidAt: Date.now(), status: 'Confirmed',\nkhaltiTransactionId: transaction_id})
+    activate DB
+    DB --> API : Confirmed Order Record
+    deactivate DB
+
+    API --> UI : 200 OK {success: true, status: "Completed", order: {...}}
+    
+    UI -> UI : renderKhaltiReceipt(orderData)\n- Customer & Merchant Details\n- Itemized Product Table\n- Transaction ID & Timestamps\n- Khalti Security Badge
+
+    UI -> API : GET /api/products/recommendations/personalized
+    activate API
+    API -> DB : Query trending & complementary products
+    activate DB
+    DB --> API : Recommended products
+    deactivate DB
+    API --> UI : 200 OK [recommendedItems]
+    deactivate API
+
+    UI -> UI : renderPostPurchaseRecommendations()
+    UI --> Customer : Display Digital Khalti Receipt\n+ Print/Save Button + Recommendations
+
+else status == "User canceled" or status == "Expired"
+
+    API -> DB : Order.findOneAndUpdate({khaltiPidx: pidx},\n{status: 'Cancelled'})\nRestore product inventory stock
+    activate DB
+    DB --> API : Updated order & restored stock
+    deactivate DB
+
+    API --> UI : 200 OK {success: false, status: "Cancelled", message: "..."}
+    deactivate API
+
+    UI --> Customer : Show "Payment Cancelled / Expired" alert\nwith options to retry from Order History
+    deactivate UI
+
+end
+
+@enduml

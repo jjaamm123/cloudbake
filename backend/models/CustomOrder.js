@@ -9,8 +9,8 @@ const customOrderSchema = new mongoose.Schema({
     // ── Order Mode ──────────────────────────────────────────────
     orderMode: {
         type: String,
-        enum: ['regular', 'special'],
-        default: 'regular'
+        enum: ['regular', 'special', 'unified'],
+        default: 'unified'
     },
 
     // ── Regular Mode Fields ─────────────────────────────────────

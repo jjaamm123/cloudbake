@@ -3,101 +3,78 @@ document.addEventListener('DOMContentLoaded', function () {
     /* ============================================================
        STATE
     ============================================================ */
-    let currentMode = 'regular'; // 'regular' | 'special'
     let currentStep = 1;
+    const MAX_STEP = 5;
 
-    const MAX_STEPS = { regular: 4, special: 5 };
+    function createInitialOrder() {
+        return {
+            base: null,
+            size: { inches: '8', price: 500 },
+            tiers: { count: 1, price: 0 },
+            fillings: [],
+            layers: { count: 2, price: 0 },
+            icing: null,
+            extras: [],
+            occasion: '',
+            eventDate: '',
+            guestCount: '',
+            colorTheme: '',
+            venueType: '',
+            specialRequest: '',
+            uploadedImage: null,
+            total: 0
+        };
+    }
 
-    let order = {
-        // ── Regular fields ──────────────────────────────────────
-        base: null,
-        size: { inches: '8', price: 500 },
-        fillings: [],
-        layers: { count: 2, price: 0 },
-        icing: null,
-        extras: [],
-        specialRequest: '',
-        uploadedImage: null,
-        // ── Special-occasion fields ──────────────────────────────
-        occasion: null,
-        tiers: { count: 1, price: 0 },
-        spBase: null,
-        spIcing: null,
-        eventDecorations: [],
-        eventDate: '',
-        guestCount: '',
-        colorTheme: '',
-        venueType: '',
-        spSpecialRequest: '',
-        spUploadedImage: null,
-        // ── Shared ───────────────────────────────────────────────
-        total: 0
-    };
+    let order = createInitialOrder();
 
     /* ============================================================
        DOM REFERENCES
     ============================================================ */
-    const stepSections   = document.querySelectorAll('.option-section');
-    const prevBtn        = document.getElementById('prev-step');
-    const nextBtn        = document.getElementById('next-step');
-    const submitBtn      = document.getElementById('submit-order');
-    const clearBtn       = document.getElementById('clear-all');
-    const viewSummaryBtn = document.getElementById('view-summary');
-    const saveDraftBtn   = document.getElementById('save-draft');
-    const currentTotalEl = document.getElementById('current-total');
+    const stepSections      = document.querySelectorAll('.option-section');
+    const prevBtn           = document.getElementById('prev-step');
+    const nextBtn           = document.getElementById('next-step');
+    const submitBtn         = document.getElementById('submit-order');
+    const clearBtn          = document.getElementById('clear-all');
+    const currentTotalEl    = document.getElementById('current-total');
+    const progressBar       = document.getElementById('progress-bar');
 
-    // Regular summary
-    const summaryBase    = document.getElementById('summary-base');
-    const summaryFilling = document.getElementById('summary-filling');
-    const summaryIcing   = document.getElementById('summary-icing');
-    const summaryExtras  = document.getElementById('summary-extras');
-
-    // Special summary
-    const summaryOccasion   = document.getElementById('summary-occasion');
-    const summaryTiers      = document.getElementById('summary-tiers');
-    const summarySpBase     = document.getElementById('summary-sp-base');
-    const summarySpIcing    = document.getElementById('summary-sp-icing');
-    const summaryEventDecor = document.getElementById('summary-event-decor');
+    // Unified summary items
+    const summaryBase       = document.getElementById('summary-base');
+    const summarySizeTiers  = document.getElementById('summary-size-tiers');
+    const summaryFilling    = document.getElementById('summary-filling');
+    const summaryIcing      = document.getElementById('summary-icing');
+    const summaryExtras     = document.getElementById('summary-extras');
+    const summaryEvent      = document.getElementById('summary-event');
 
     // Breakdown spans
-    const subtotalEl      = document.getElementById('subtotal');
-    const sizeUpgradeEl   = document.getElementById('size-upgrade');
-    const layersUpgradeEl = document.getElementById('layers-upgrade');
-    const occasionPriceEl = document.getElementById('occasion-price');
-    const tierUpgradeEl   = document.getElementById('tier-upgrade');
-    const spCakePriceEl   = document.getElementById('sp-cake-price');
-    const decorPriceEl    = document.getElementById('decor-price');
-    const taxEl           = document.getElementById('tax');
-    const finalTotalEl    = document.getElementById('final-total');
+    const baseSubtotalEl    = document.getElementById('base-subtotal');
+    const sizeUpgradeEl     = document.getElementById('size-upgrade');
+    const tierUpgradeEl     = document.getElementById('tier-upgrade');
+    const layersUpgradeEl   = document.getElementById('layers-upgrade');
+    const extrasSubtotalEl  = document.getElementById('extras-subtotal');
+    const taxEl             = document.getElementById('tax');
+    const finalTotalEl      = document.getElementById('final-total');
 
-    // Regular detail inputs
-    const specialRequest  = document.getElementById('special-request');
-    const uploadArea      = document.getElementById('upload-area');
-    const imageUpload     = document.getElementById('image-upload');
-    const previewContainer = document.getElementById('preview-container');
-
-    // Special detail inputs
-    const spSpecialRequest  = document.getElementById('sp-special-request');
-    const spUploadArea      = document.getElementById('sp-upload-area');
-    const spImageUpload     = document.getElementById('sp-image-upload');
-    const spPreviewContainer = document.getElementById('sp-preview-container');
+    // Step 5 fields (Event details, requests & inspiration image)
+    const occasionInput     = document.getElementById('occasion');
     const eventDateInput    = document.getElementById('event-date');
     const guestCountInput   = document.getElementById('guest-count');
     const colorThemeInput   = document.getElementById('color-theme');
     const venueTypeInput    = document.getElementById('venue-type');
-
-    // Progress bars
-    const progressRegular = document.getElementById('progress-regular');
-    const progressSpecial = document.getElementById('progress-special');
+    const specialRequest    = document.getElementById('special-request');
+    const uploadArea        = document.getElementById('upload-area');
+    const imageUpload       = document.getElementById('image-upload');
+    const previewContainer  = document.getElementById('preview-container');
 
     // Modal
-    const successModal = document.getElementById('success-modal');
-    const modalClose   = document.querySelector('.modal-close');
-    const newDesignBtn = document.getElementById('new-design');
-    const goHomeBtn    = document.getElementById('go-home');
-    const orderIdEl    = document.getElementById('order-id');
-    const modalTitle   = document.getElementById('modal-title');
-    const modalMessage = document.getElementById('modal-message');
+    const successModal      = document.getElementById('success-modal');
+    const modalClose        = document.querySelector('.modal-close');
+    const newDesignBtn      = document.getElementById('new-design');
+    const goHomeBtn         = document.getElementById('go-home');
+    const orderIdEl         = document.getElementById('order-id');
+    const modalTitle        = document.getElementById('modal-title');
+    const modalMessage      = document.getElementById('modal-message');
 
     /* ============================================================
        INIT
@@ -105,9 +82,12 @@ document.addEventListener('DOMContentLoaded', function () {
     init();
 
     function init() {
+        if (eventDateInput) {
+            const today = new Date().toISOString().split('T')[0];
+            eventDateInput.setAttribute('min', today);
+        }
         loadDraft();
         setupEventListeners();
-        updateModeDisplay();
         updateStepDisplay();
         calculateTotal();
         updateSummary();
@@ -121,63 +101,39 @@ document.addEventListener('DOMContentLoaded', function () {
         nextBtn.addEventListener('click', goToNextStep);
         submitBtn.addEventListener('click', submitOrder);
 
-        // ── Mode tabs ──────────────────────────────────────────
-        document.querySelectorAll('.mode-tab').forEach(tab => {
-            tab.addEventListener('click', function () {
-                const newMode = this.dataset.mode;
-                if (newMode === currentMode) return;
-                currentMode = newMode;
-                currentStep = 1;
-                document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
-                this.classList.add('active');
-                updateModeDisplay();
-                updateStepDisplay();
-                calculateTotal();
-                updateSummary();
-            });
+        // Option cards (click anywhere on card or button)
+        document.querySelectorAll('.option-card').forEach(card => {
+            card.addEventListener('click', handleOptionSelect);
         });
 
-        // ── Option cards ───────────────────────────────────────
-        document.querySelectorAll('.select-btn').forEach(btn => {
-            btn.addEventListener('click', handleOptionSelect);
-        });
-
-        // ── Regular: size buttons ──────────────────────────────
+        // Size, layer & tier buttons
         document.querySelectorAll('.size-btn').forEach(btn => {
             btn.addEventListener('click', handleSizeSelect);
         });
-
-        // ── Regular: layer buttons ─────────────────────────────
         document.querySelectorAll('.layer-btn').forEach(btn => {
             btn.addEventListener('click', handleLayerSelect);
         });
-
-        // ── Special: tier buttons ──────────────────────────────
         document.querySelectorAll('.tier-btn').forEach(btn => {
             btn.addEventListener('click', handleTierSelect);
         });
 
-        // ── Regular: special request ───────────────────────────
-        if (specialRequest) {
-            specialRequest.addEventListener('input', function () {
-                order.specialRequest = this.value;
-            });
-        }
-
-        // ── Special: event detail fields ───────────────────────
-        if (spSpecialRequest) {
-            spSpecialRequest.addEventListener('input', function () {
-                order.spSpecialRequest = this.value;
+        // Step 5 fields: event details & requests
+        if (occasionInput) {
+            occasionInput.addEventListener('change', function () {
+                order.occasion = this.value;
+                updateSummary();
             });
         }
         if (eventDateInput) {
             eventDateInput.addEventListener('change', function () {
                 order.eventDate = this.value;
+                updateSummary();
             });
         }
         if (guestCountInput) {
             guestCountInput.addEventListener('change', function () {
                 order.guestCount = this.value;
+                updateSummary();
             });
         }
         if (colorThemeInput) {
@@ -190,34 +146,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 order.venueType = this.value;
             });
         }
+        if (specialRequest) {
+            specialRequest.addEventListener('input', function () {
+                order.specialRequest = this.value;
+            });
+        }
 
-        // ── Regular: image upload ──────────────────────────────
+        // Inspiration image upload
         if (uploadArea) {
             uploadArea.addEventListener('click', () => imageUpload.click());
             uploadArea.addEventListener('dragover', handleDragOver);
-            uploadArea.addEventListener('drop', e => handleDrop(e, 'regular'));
+            uploadArea.addEventListener('dragleave', handleDragLeave);
+            uploadArea.addEventListener('drop', handleDrop);
         }
         if (imageUpload) {
             imageUpload.addEventListener('change', e => {
-                if (e.target.files[0]) handleFile(e.target.files[0], 'regular');
+                if (e.target.files[0]) handleFile(e.target.files[0]);
             });
         }
 
-        // ── Special: image upload ──────────────────────────────
-        if (spUploadArea) {
-            spUploadArea.addEventListener('click', () => spImageUpload.click());
-            spUploadArea.addEventListener('dragover', handleDragOver);
-            spUploadArea.addEventListener('drop', e => handleDrop(e, 'special'));
-        }
-        if (spImageUpload) {
-            spImageUpload.addEventListener('change', e => {
-                if (e.target.files[0]) handleFile(e.target.files[0], 'special');
-            });
-        }
-
-        if (clearBtn)       clearBtn.addEventListener('click', clearAllSelections);
-        if (viewSummaryBtn) viewSummaryBtn.addEventListener('click', scrollToSummary);
-        if (saveDraftBtn)   saveDraftBtn.addEventListener('click', saveDraft);
+        if (clearBtn) clearBtn.addEventListener('click', clearAllSelections);
 
         modalClose.addEventListener('click', closeModal);
         newDesignBtn.addEventListener('click', resetForm);
@@ -226,38 +174,6 @@ document.addEventListener('DOMContentLoaded', function () {
         successModal.addEventListener('click', function (e) {
             if (e.target === this) closeModal();
         });
-    }
-
-    /* ============================================================
-       MODE DISPLAY
-    ============================================================ */
-    function updateModeDisplay() {
-        const isRegular = currentMode === 'regular';
-
-        if (progressRegular) progressRegular.style.display = isRegular ? 'flex' : 'none';
-        if (progressSpecial) progressSpecial.style.display = isRegular ? 'none' : 'flex';
-
-        // Summary sidebar items
-        document.querySelectorAll('.summary-regular').forEach(el => {
-            el.style.display = isRegular ? 'flex' : 'none';
-        });
-        document.querySelectorAll('.summary-special').forEach(el => {
-            el.style.display = isRegular ? 'none' : 'flex';
-        });
-
-        // Breakdown rows
-        document.querySelectorAll('.breakdown-regular').forEach(el => {
-            el.style.display = isRegular ? 'flex' : 'none';
-        });
-        document.querySelectorAll('.breakdown-special').forEach(el => {
-            el.style.display = isRegular ? 'none' : 'flex';
-        });
-
-        // Summary notes
-        const noteRegular = document.getElementById('summary-note-regular');
-        const noteSpecial = document.getElementById('summary-note-special');
-        if (noteRegular) noteRegular.style.display = isRegular ? 'flex' : 'none';
-        if (noteSpecial) noteSpecial.style.display = isRegular ? 'none' : 'flex';
     }
 
     /* ============================================================
@@ -272,8 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function goToNextStep() {
         if (validateCurrentStep()) {
-            const max = MAX_STEPS[currentMode];
-            if (currentStep < max) {
+            if (currentStep < MAX_STEP) {
                 currentStep++;
                 updateStepDisplay();
             }
@@ -283,59 +198,38 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function validateCurrentStep() {
-        if (currentMode === 'regular') {
-            switch (currentStep) {
-                case 1: return order.base !== null;
-                case 2: return order.fillings.length > 0;
-                case 3: return order.icing !== null;
-                case 4: return true;
-                default: return true;
-            }
-        } else {
-            switch (currentStep) {
-                case 1: return order.occasion !== null;
-                case 2: return order.spBase !== null;
-                case 3: return order.spIcing !== null;
-                case 4: return true; // decorations optional
-                case 5: return true; // details optional
-                default: return true;
-            }
+        switch (currentStep) {
+            case 1: return order.base !== null;
+            case 2: return order.fillings.length > 0;
+            case 3: return order.icing !== null;
+            case 4: return true; // decorations optional
+            case 5: return true; // event details, requests & image optional
+            default: return true;
         }
     }
 
     function updateStepDisplay() {
-        const max = MAX_STEPS[currentMode];
-
-        // Hide all sections
         stepSections.forEach(section => section.classList.remove('active'));
 
-        // Show the section matching current mode + step
-        const target = document.querySelector(
-            `.option-section[data-mode="${currentMode}"][data-step="${currentStep}"]`
-        );
+        const target = document.querySelector(`.option-section[data-step="${currentStep}"]`);
         if (target) target.classList.add('active');
 
-        // Update progress bar
         updateProgressSteps();
 
-        // Nav buttons
-        prevBtn.style.display   = currentStep === 1    ? 'none' : 'flex';
-        nextBtn.style.display   = currentStep === max  ? 'none' : 'flex';
-        submitBtn.style.display = currentStep === max  ? 'flex' : 'none';
+        prevBtn.style.display   = currentStep === 1        ? 'none' : 'flex';
+        nextBtn.style.display   = currentStep === MAX_STEP ? 'none' : 'flex';
+        submitBtn.style.display = currentStep === MAX_STEP ? 'flex' : 'none';
 
         document.querySelector('.custom-options').scrollTop = 0;
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function updateProgressSteps() {
-        const progressId = currentMode === 'regular' ? 'progress-regular' : 'progress-special';
-        const progressEl = document.getElementById(progressId);
-        if (!progressEl) return;
-
-        progressEl.querySelectorAll('.progress-step').forEach(step => {
-            const num = parseInt(step.dataset.step);
+        if (!progressBar) return;
+        progressBar.querySelectorAll('.progress-step').forEach(step => {
+            const num = parseInt(step.dataset.step, 10);
             step.classList.remove('active', 'completed');
-            if (num < currentStep)      step.classList.add('completed');
+            if (num < currentStep)        step.classList.add('completed');
             else if (num === currentStep) step.classList.add('active');
         });
     }
@@ -344,29 +238,27 @@ document.addEventListener('DOMContentLoaded', function () {
        OPTION SELECTION HANDLER
     ============================================================ */
     function handleOptionSelect(e) {
-        const card = e.target.closest('.option-card');
+        const card = e.currentTarget;
         if (!card) return;
 
         const optionType  = card.dataset.option;
         const optionValue = card.dataset.value;
         const optionPrice = parseFloat(card.dataset.price);
 
-        const singleSelect = ['base', 'icing', 'occasion', 'sp-base', 'sp-icing'];
+        const singleSelect = ['base', 'icing'];
 
         if (singleSelect.includes(optionType)) {
-            // Deselect all siblings
             document.querySelectorAll(`[data-option="${optionType}"]`).forEach(c => {
                 c.classList.remove('selected');
-                c.querySelector('.select-btn').textContent = 'Select';
-                c.querySelector('.select-btn').classList.remove('selected');
+                const btn = c.querySelector('.select-btn');
+                if (btn) {
+                    btn.textContent = 'Select';
+                    btn.classList.remove('selected');
+                }
             });
         }
 
-        card.classList.add('selected');
         const btn = card.querySelector('.select-btn');
-        btn.textContent = 'Selected ✓';
-        btn.classList.add('selected');
-
         const item = {
             name:  card.querySelector('h3').textContent,
             value: optionValue,
@@ -374,25 +266,21 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         switch (optionType) {
-            // ── Regular ─────────────────────────────────────────
             case 'base':
                 order.base = item;
+                markCardSelected(card, btn, true);
                 break;
 
             case 'filling': {
                 const idx = order.fillings.findIndex(f => f.value === optionValue);
                 if (idx > -1) {
                     order.fillings.splice(idx, 1);
-                    card.classList.remove('selected');
-                    btn.textContent = 'Select';
-                    btn.classList.remove('selected');
+                    markCardSelected(card, btn, false);
                 } else if (order.fillings.length < 2) {
                     order.fillings.push(item);
+                    markCardSelected(card, btn, true);
                 } else {
                     showNotification('You can select up to 2 fillings only', 'warning');
-                    card.classList.remove('selected');
-                    btn.textContent = 'Select';
-                    btn.classList.remove('selected');
                     return;
                 }
                 break;
@@ -400,43 +288,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
             case 'icing':
                 order.icing = item;
+                markCardSelected(card, btn, true);
                 break;
 
             case 'extra': {
                 const idx = order.extras.findIndex(ex => ex.value === optionValue);
                 if (idx > -1) {
                     order.extras.splice(idx, 1);
-                    card.classList.remove('selected');
-                    btn.textContent = 'Select';
-                    btn.classList.remove('selected');
+                    markCardSelected(card, btn, false);
                 } else {
                     order.extras.push(item);
-                }
-                break;
-            }
-
-            // ── Special ─────────────────────────────────────────
-            case 'occasion':
-                order.occasion = item;
-                break;
-
-            case 'sp-base':
-                order.spBase = item;
-                break;
-
-            case 'sp-icing':
-                order.spIcing = item;
-                break;
-
-            case 'event-decor': {
-                const idx = order.eventDecorations.findIndex(d => d.value === optionValue);
-                if (idx > -1) {
-                    order.eventDecorations.splice(idx, 1);
-                    card.classList.remove('selected');
-                    btn.textContent = 'Select';
-                    btn.classList.remove('selected');
-                } else {
-                    order.eventDecorations.push(item);
+                    markCardSelected(card, btn, true);
                 }
                 break;
             }
@@ -446,11 +308,20 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSummary();
     }
 
+    function markCardSelected(card, btn, selected) {
+        card.classList.toggle('selected', selected);
+        if (btn) {
+            btn.textContent = selected ? 'Selected ✓' : 'Select';
+            btn.classList.toggle('selected', selected);
+        }
+    }
+
     /* ============================================================
        SIZE / LAYER / TIER HANDLERS
     ============================================================ */
     function handleSizeSelect(e) {
         const btn = e.target.closest('.size-btn');
+        if (!btn) return;
         document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         order.size = { inches: btn.dataset.size, price: parseFloat(btn.dataset.price) };
@@ -460,18 +331,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function handleLayerSelect(e) {
         const btn = e.target.closest('.layer-btn');
+        if (!btn) return;
         document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        order.layers = { count: parseInt(btn.dataset.layers), price: parseFloat(btn.dataset.price) };
+        order.layers = { count: parseInt(btn.dataset.layers, 10), price: parseFloat(btn.dataset.price) };
         calculateTotal();
         updateSummary();
     }
 
     function handleTierSelect(e) {
         const btn = e.target.closest('.tier-btn');
+        if (!btn) return;
         document.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        order.tiers = { count: parseInt(btn.dataset.tiers), price: parseFloat(btn.dataset.price) };
+        order.tiers = { count: parseInt(btn.dataset.tiers, 10), price: parseFloat(btn.dataset.price) };
         calculateTotal();
         updateSummary();
     }
@@ -480,123 +353,100 @@ document.addEventListener('DOMContentLoaded', function () {
        CALCULATE TOTAL
     ============================================================ */
     function calculateTotal() {
-        let subtotal     = 0;
-        let sizeUpgrade  = 0;
-        let layersUpgrade = 0;
-        let tierUpgrade  = 0;
-        let occasionAmt  = 0;
-        let spCakeAmt    = 0;
-        let decorAmt     = 0;
+        const fillingsSum = order.fillings.reduce((s, f) => s + f.price, 0);
+        const extrasSum   = order.extras.reduce((s, ex) => s + ex.price, 0);
 
-        if (currentMode === 'regular') {
-            if (order.base)  subtotal += order.base.price;
-            order.fillings.forEach(f => subtotal += f.price);
-            if (order.icing) subtotal += order.icing.price;
-            order.extras.forEach(ex => subtotal += ex.price);
-            sizeUpgrade   = order.size.price;
-            layersUpgrade = order.layers.price;
-            subtotal += sizeUpgrade + layersUpgrade;
-        } else {
-            if (order.occasion)  { occasionAmt = order.occasion.price; subtotal += occasionAmt; }
-            tierUpgrade = order.tiers.price;
-            subtotal += tierUpgrade;
-            if (order.spBase)  { spCakeAmt += order.spBase.price; }
-            if (order.spIcing) { spCakeAmt += order.spIcing.price; }
-            subtotal += spCakeAmt;
-            order.eventDecorations.forEach(d => { decorAmt += d.price; });
-            subtotal += decorAmt;
-        }
+        const baseParts     = (order.base ? order.base.price : 0) + fillingsSum + (order.icing ? order.icing.price : 0);
+        const sizeUpgrade   = order.size.price;
+        const tierUpgrade   = order.tiers.price;
+        const layersUpgrade = order.layers.price;
 
-        const tax   = subtotal * 0.08;
-        const total = subtotal + tax;
+        const subtotal = baseParts + sizeUpgrade + tierUpgrade + layersUpgrade + extrasSum;
+        const tax      = subtotal * 0.08;
+        const total    = subtotal + tax;
+
         order.total = total;
 
-        // Update regular breakdown
-        if (subtotalEl)      subtotalEl.textContent      = `Rs ${subtotal.toFixed(0)}`;
-        if (sizeUpgradeEl)   sizeUpgradeEl.textContent   = `Rs ${sizeUpgrade.toFixed(0)}`;
-        if (layersUpgradeEl) layersUpgradeEl.textContent  = `Rs ${layersUpgrade.toFixed(0)}`;
-
-        // Update special breakdown
-        if (occasionPriceEl) occasionPriceEl.textContent = `Rs ${occasionAmt.toFixed(0)}`;
-        if (tierUpgradeEl)   tierUpgradeEl.textContent   = `Rs ${tierUpgrade.toFixed(0)}`;
-        if (spCakePriceEl)   spCakePriceEl.textContent   = `Rs ${spCakeAmt.toFixed(0)}`;
-        if (decorPriceEl)    decorPriceEl.textContent    = `Rs ${decorAmt.toFixed(0)}`;
-
-        // Common
-        if (taxEl)        taxEl.textContent        = `Rs ${tax.toFixed(0)}`;
-        if (finalTotalEl) finalTotalEl.textContent = `Rs ${total.toFixed(0)}`;
-        if (currentTotalEl) currentTotalEl.textContent = `Rs ${total.toFixed(0)}`;
+        if (baseSubtotalEl)   baseSubtotalEl.textContent   = `Rs ${baseParts.toFixed(0)}`;
+        if (sizeUpgradeEl)    sizeUpgradeEl.textContent    = `Rs ${sizeUpgrade.toFixed(0)}`;
+        if (tierUpgradeEl)    tierUpgradeEl.textContent    = `Rs ${tierUpgrade.toFixed(0)}`;
+        if (layersUpgradeEl)  layersUpgradeEl.textContent  = `Rs ${layersUpgrade.toFixed(0)}`;
+        if (extrasSubtotalEl) extrasSubtotalEl.textContent = `Rs ${extrasSum.toFixed(0)}`;
+        if (taxEl)            taxEl.textContent            = `Rs ${tax.toFixed(0)}`;
+        if (finalTotalEl)     finalTotalEl.textContent     = `Rs ${total.toFixed(0)}`;
+        if (currentTotalEl)   currentTotalEl.textContent   = `Rs ${total.toFixed(0)}`;
     }
 
     /* ============================================================
        UPDATE SUMMARY SIDEBAR
     ============================================================ */
     function updateSummary() {
-        if (currentMode === 'regular') {
-            setSummaryItem(summaryBase, order.base);
+        setSummaryItem(summaryBase, order.base);
 
-            if (order.fillings.length > 0) {
-                const names = order.fillings.map(f => f.name).join(', ');
-                const price = order.fillings.reduce((s, f) => s + f.price, 0);
-                setSummaryItem(summaryFilling, { name: names, price });
-            } else {
-                setSummaryItem(summaryFilling, null);
-            }
+        if (summarySizeTiers) {
+            const valEl   = summarySizeTiers.querySelector('.summary-value');
+            const priceEl = summarySizeTiers.querySelector('.summary-price');
+            const tierLabel = `${order.tiers.count} Tier${order.tiers.count > 1 ? 's' : ''}`;
+            const sizeTiersPrice = order.size.price + order.tiers.price;
+            valEl.textContent = `${order.size.inches}", ${tierLabel}`;
+            valEl.classList.remove('is-empty');
+            priceEl.textContent = sizeTiersPrice > 0 ? `Rs ${sizeTiersPrice.toFixed(0)}` : 'Included';
+        }
 
-            setSummaryItem(summaryIcing, order.icing);
-
-            if (order.extras.length > 0) {
-                const names = order.extras.map(e => e.name).join(', ');
-                const price = order.extras.reduce((s, e) => s + e.price, 0);
-                setSummaryItem(summaryExtras, { name: names, price });
-            } else {
-                setSummaryItem(summaryExtras, null);
-            }
-
+        if (order.fillings.length > 0) {
+            const names = order.fillings.map(f => f.name).join(', ') + ` (${order.layers.count} Layers)`;
+            const price = order.fillings.reduce((s, f) => s + f.price, 0) + order.layers.price;
+            setSummaryItem(summaryFilling, { name: names, price });
         } else {
-            setSummaryItem(summaryOccasion, order.occasion);
+            const emptyLayers = order.layers.price > 0
+                ? { name: `${order.layers.count} Layers (select fillings)`, price: order.layers.price }
+                : null;
+            setSummaryItem(summaryFilling, emptyLayers, `No selection yet (${order.layers.count} Layers)`);
+        }
 
-            // Tiers — always show a value
-            if (summaryTiers) {
-                const ph = summaryTiers.querySelector('.summary-placeholder');
-                const sp = summaryTiers.querySelector('.summary-price');
-                ph.style.display = 'block';
-                ph.textContent   = `${order.tiers.count} Tier${order.tiers.count > 1 ? 's' : ''}`;
-                sp.textContent   = order.tiers.price > 0 ? `Rs ${order.tiers.price}` : 'Included';
-            }
+        setSummaryItem(summaryIcing, order.icing);
 
-            setSummaryItem(summarySpBase,  order.spBase);
-            setSummaryItem(summarySpIcing, order.spIcing);
+        if (order.extras.length > 0) {
+            const names = order.extras.map(e => e.name).join(', ');
+            const price = order.extras.reduce((s, e) => s + e.price, 0);
+            setSummaryItem(summaryExtras, { name: names, price });
+        } else {
+            setSummaryItem(summaryExtras, null, 'None selected (optional)');
+        }
 
-            if (order.eventDecorations.length > 0) {
-                const names = order.eventDecorations.map(d => d.name).join(', ');
-                const price = order.eventDecorations.reduce((s, d) => s + d.price, 0);
-                setSummaryItem(summaryEventDecor, { name: names, price });
+        if (summaryEvent) {
+            const eventBits = [];
+            if (order.occasion)   eventBits.push(order.occasion);
+            if (order.eventDate)  eventBits.push(order.eventDate);
+            if (order.guestCount) eventBits.push(`${order.guestCount} guests`);
+            if (eventBits.length > 0) {
+                summaryEvent.style.display = 'flex';
+                const valEl = summaryEvent.querySelector('.summary-value');
+                valEl.textContent = eventBits.join(' • ');
+                valEl.classList.remove('is-empty');
             } else {
-                setSummaryItem(summaryEventDecor, null, 'None selected (optional)');
+                summaryEvent.style.display = 'none';
             }
         }
     }
 
-    /**
-     * Update a summary-item element.
-     * @param {HTMLElement} el
-     * @param {object|null} data  – { name, price }
-     * @param {string} emptyText – placeholder text when null
-     */
     function setSummaryItem(el, data, emptyText = 'No selection yet') {
         if (!el) return;
-        const placeholder = el.querySelector('.summary-placeholder');
-        const priceEl     = el.querySelector('.summary-price');
+        const valueEl = el.querySelector('.summary-value');
+        const priceEl = el.querySelector('.summary-price');
 
         if (data) {
-            placeholder.style.display = 'none';
-            priceEl.previousElementSibling.textContent = data.name;
-            priceEl.textContent = `Rs ${data.price.toFixed(0)}`;
+            if (valueEl) {
+                valueEl.textContent = data.name;
+                valueEl.classList.remove('is-empty');
+            }
+            if (priceEl) priceEl.textContent = `Rs ${data.price.toFixed(0)}`;
         } else {
-            placeholder.style.display  = 'block';
-            placeholder.textContent    = emptyText;
-            priceEl.textContent        = 'Rs 0';
+            if (valueEl) {
+                valueEl.textContent = emptyText;
+                valueEl.classList.add('is-empty');
+            }
+            if (priceEl) priceEl.textContent = 'Rs 0';
         }
     }
 
@@ -610,16 +460,23 @@ document.addEventListener('DOMContentLoaded', function () {
         e.currentTarget.style.background  = 'rgba(156, 136, 255, 0.1)';
     }
 
-    function handleDrop(e, mode) {
+    function handleDragLeave(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.currentTarget.style.borderColor = '';
+        e.currentTarget.style.background  = '';
+    }
+
+    function handleDrop(e) {
         e.preventDefault();
         e.stopPropagation();
         e.currentTarget.style.borderColor = '';
         e.currentTarget.style.background  = '';
         const files = e.dataTransfer.files;
-        if (files.length > 0) handleFile(files[0], mode);
+        if (files.length > 0) handleFile(files[0]);
     }
 
-    function handleFile(file, mode) {
+    function handleFile(file) {
         if (file.size > 5 * 1024 * 1024) {
             showNotification('File size must be less than 5MB', 'error');
             return;
@@ -630,98 +487,70 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         const reader = new FileReader();
         reader.onload = function (e) {
-            const container = mode === 'special' ? spPreviewContainer : previewContainer;
-            if (container) {
-                container.innerHTML = `
+            if (previewContainer) {
+                previewContainer.innerHTML = `
                     <img src="${e.target.result}" alt="Uploaded image">
-                    <button class="remove-image" onclick="removeUploadedImage('${mode}')">
+                    <button type="button" class="remove-image" aria-label="Remove image">
                         <i class="fas fa-times"></i>
                     </button>
                 `;
-                container.style.display = 'block';
+                previewContainer.style.display = 'inline-block';
+                const removeBtn = previewContainer.querySelector('.remove-image');
+                if (removeBtn) removeBtn.addEventListener('click', removeUploadedImage);
             }
-            const imageData = { name: file.name, type: file.type, data: e.target.result };
-            if (mode === 'special') {
-                order.spUploadedImage = imageData;
-            } else {
-                order.uploadedImage = imageData;
-            }
+            order.uploadedImage = { name: file.name, type: file.type, data: e.target.result };
             showNotification('Image uploaded successfully!', 'success');
         };
         reader.readAsDataURL(file);
     }
 
-    function removeUploadedImage(mode) {
-        if (mode === 'special') {
-            if (spPreviewContainer) { spPreviewContainer.innerHTML = ''; spPreviewContainer.style.display = 'none'; }
-            order.spUploadedImage = null;
-            if (spImageUpload) spImageUpload.value = '';
-        } else {
-            if (previewContainer) { previewContainer.innerHTML = ''; previewContainer.style.display = 'none'; }
-            order.uploadedImage = null;
-            if (imageUpload) imageUpload.value = '';
+    function removeUploadedImage() {
+        if (previewContainer) {
+            previewContainer.innerHTML = '';
+            previewContainer.style.display = 'none';
         }
+        order.uploadedImage = null;
+        if (imageUpload) imageUpload.value = '';
     }
 
     /* ============================================================
-       CLEAR / SAVE / LOAD
+       CLEAR / LOAD DRAFT
     ============================================================ */
-    function clearAllSelections() {
-        if (!confirm('Are you sure you want to clear all selections? This cannot be undone.')) return;
+    function clearAllSelections(skipConfirm = false) {
+        if (!skipConfirm && !confirm('Are you sure you want to clear all selections? This cannot be undone.')) {
+            return;
+        }
 
-        order = {
-            base: null, size: { inches: '8', price: 500 },
-            fillings: [], layers: { count: 2, price: 0 },
-            icing: null, extras: [],
-            specialRequest: '', uploadedImage: null,
-            occasion: null, tiers: { count: 1, price: 0 },
-            spBase: null, spIcing: null,
-            eventDecorations: [],
-            eventDate: '', guestCount: '', colorTheme: '', venueType: '',
-            spSpecialRequest: '', spUploadedImage: null,
-            total: 0
-        };
+        order = createInitialOrder();
 
         document.querySelectorAll('.option-card').forEach(card => {
-            card.classList.remove('selected');
-            card.querySelector('.select-btn').textContent = 'Select';
-            card.querySelector('.select-btn').classList.remove('selected');
+            markCardSelected(card, card.querySelector('.select-btn'), false);
         });
 
-        document.querySelectorAll('.size-btn').forEach((b, i) => {
-            b.classList.toggle('active', i === 1);
+        document.querySelectorAll('.size-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.size === '8');
         });
-        document.querySelectorAll('.layer-btn').forEach((b, i) => {
-            b.classList.toggle('active', i === 0);
+        document.querySelectorAll('.layer-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.layers === '2');
         });
-        document.querySelectorAll('.tier-btn').forEach((b, i) => {
-            b.classList.toggle('active', i === 0);
+        document.querySelectorAll('.tier-btn').forEach(b => {
+            b.classList.toggle('active', b.dataset.tiers === '1');
         });
 
-        if (specialRequest)    specialRequest.value    = '';
-        if (spSpecialRequest)  spSpecialRequest.value  = '';
-        if (eventDateInput)    eventDateInput.value    = '';
-        if (guestCountInput)   guestCountInput.value   = '';
-        if (colorThemeInput)   colorThemeInput.value   = '';
-        if (venueTypeInput)    venueTypeInput.value    = '';
+        if (occasionInput)   occasionInput.value   = '';
+        if (eventDateInput)  eventDateInput.value  = '';
+        if (guestCountInput) guestCountInput.value = '';
+        if (colorThemeInput) colorThemeInput.value = '';
+        if (venueTypeInput)  venueTypeInput.value  = '';
+        if (specialRequest)  specialRequest.value  = '';
 
-        removeUploadedImage('regular');
-        removeUploadedImage('special');
+        removeUploadedImage();
 
         calculateTotal();
         updateSummary();
-        showNotification('All selections cleared!', 'info');
-    }
-
-    function saveDraft() {
-        const draft = {
-            ...order,
-            mode: currentMode,
-            step: currentStep,
-            timestamp: new Date().toISOString()
-        };
-        localStorage.setItem('cloudbake_draft', JSON.stringify(draft));
-        showNotification('Design saved as draft!', 'success');
+        if (!skipConfirm) {
+            showNotification('All selections cleared!', 'info');
+        }
     }
 
     function loadDraft() {
@@ -731,30 +560,33 @@ document.addEventListener('DOMContentLoaded', function () {
             const draft = JSON.parse(saved);
             if (!confirm('We found a saved draft. Would you like to load it?')) return;
 
-            order = { ...order, ...draft };
+            // Map any legacy draft keys cleanly into unified state
+            const resolvedBase   = draft.base || (draft.spBase ? { ...draft.spBase, value: draft.spBase.value.replace(/^sp-/, '') } : null);
+            const resolvedIcing  = draft.icing || (draft.spIcing ? { ...draft.spIcing, value: draft.spIcing.value.replace(/^sp-/, '').replace('ganache-glaze', 'chocolate-ganache-glaze') } : null);
+            const mergedExtras   = [...(draft.extras || []), ...(draft.eventDecorations || [])];
 
-            if (draft.mode) {
-                currentMode = draft.mode;
-                currentStep = draft.step || 1;
-                document.querySelectorAll('.mode-tab').forEach(t => {
-                    t.classList.toggle('active', t.dataset.mode === currentMode);
-                });
+            order = {
+                ...createInitialOrder(),
+                ...draft,
+                base:           resolvedBase,
+                icing:          resolvedIcing,
+                extras:         mergedExtras,
+                occasion:       typeof draft.occasion === 'object' && draft.occasion ? draft.occasion.name : (draft.occasion || ''),
+                specialRequest: draft.specialRequest || draft.spSpecialRequest || ''
+            };
+
+            if (draft.step) {
+                currentStep = Math.min(Math.max(1, Number(draft.step)), MAX_STEP);
             }
 
-            if (specialRequest && order.specialRequest)
-                specialRequest.value = order.specialRequest;
-            if (spSpecialRequest && order.spSpecialRequest)
-                spSpecialRequest.value = order.spSpecialRequest;
-            if (eventDateInput && order.eventDate)
-                eventDateInput.value = order.eventDate;
-            if (guestCountInput && order.guestCount)
-                guestCountInput.value = order.guestCount;
-            if (colorThemeInput && order.colorTheme)
-                colorThemeInput.value = order.colorTheme;
-            if (venueTypeInput && order.venueType)
-                venueTypeInput.value = order.venueType;
+            if (occasionInput && order.occasion)       occasionInput.value   = order.occasion;
+            if (eventDateInput && order.eventDate)     eventDateInput.value  = order.eventDate;
+            if (guestCountInput && order.guestCount)   guestCountInput.value = order.guestCount;
+            if (colorThemeInput && order.colorTheme)   colorThemeInput.value = order.colorTheme;
+            if (venueTypeInput && order.venueType)     venueTypeInput.value  = order.venueType;
+            if (specialRequest && order.specialRequest) specialRequest.value = order.specialRequest;
 
-            updateModeDisplay();
+            syncSelectionsUI();
             calculateTotal();
             updateSummary();
             showNotification('Draft loaded successfully!', 'success');
@@ -763,46 +595,59 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function syncSelectionsUI() {
+        const selectedMap = {
+            base:    order.base ? [order.base.value] : [],
+            filling: (order.fillings || []).map(f => f.value),
+            icing:   order.icing ? [order.icing.value] : [],
+            extra:   (order.extras || []).map(ex => ex.value)
+        };
+
+        document.querySelectorAll('.option-card').forEach(card => {
+            const vals = selectedMap[card.dataset.option] || [];
+            const isSelected = vals.includes(card.dataset.value);
+            markCardSelected(card, card.querySelector('.select-btn'), isSelected);
+        });
+
+        document.querySelectorAll('.size-btn').forEach(b => {
+            b.classList.toggle('active', order.size && b.dataset.size === String(order.size.inches));
+        });
+        document.querySelectorAll('.layer-btn').forEach(b => {
+            b.classList.toggle('active', order.layers && Number(b.dataset.layers) === Number(order.layers.count));
+        });
+        document.querySelectorAll('.tier-btn').forEach(b => {
+            b.classList.toggle('active', order.tiers && Number(b.dataset.tiers) === Number(order.tiers.count));
+        });
+    }
+
     /* ============================================================
        SUBMIT ORDER
     ============================================================ */
     function submitOrder() {
-        if (currentMode === 'regular') {
-            if (!order.base) {
-                showNotification('Please select a cake base', 'error');
-                currentStep = 1; updateStepDisplay(); return;
-            }
-            if (order.fillings.length === 0) {
-                showNotification('Please select at least one filling', 'error');
-                currentStep = 2; updateStepDisplay(); return;
-            }
-            if (!order.icing) {
-                showNotification('Please select an icing', 'error');
-                currentStep = 3; updateStepDisplay(); return;
-            }
-        } else {
-            if (!order.occasion) {
-                showNotification('Please select an occasion type', 'error');
-                currentStep = 1; updateStepDisplay(); return;
-            }
-            if (!order.spBase) {
-                showNotification('Please select a base flavor', 'error');
-                currentStep = 2; updateStepDisplay(); return;
-            }
-            if (!order.spIcing) {
-                showNotification('Please select an icing', 'error');
-                currentStep = 3; updateStepDisplay(); return;
-            }
+        if (!order.base) {
+            showNotification('Please select a cake base', 'error');
+            currentStep = 1; updateStepDisplay(); return;
+        }
+        if (order.fillings.length === 0) {
+            showNotification('Please select at least one filling', 'error');
+            currentStep = 2; updateStepDisplay(); return;
+        }
+        if (!order.icing) {
+            showNotification('Please select an icing', 'error');
+            currentStep = 3; updateStepDisplay(); return;
         }
 
-        // Show customer details collection modal before submitting
         showCustomerDetailsModal();
     }
 
     function showCustomerDetailsModal() {
-        // Remove existing modal if present
         const existing = document.getElementById('customer-details-modal');
         if (existing) existing.remove();
+
+        const user = (typeof Auth !== 'undefined' && Auth.getUser()) || {};
+        const prefillName  = user.name  || '';
+        const prefillEmail = user.email || '';
+        const prefillPhone = user.phone || '';
 
         const modal = document.createElement('div');
         modal.id = 'customer-details-modal';
@@ -814,7 +659,7 @@ document.addEventListener('DOMContentLoaded', function () {
         modal.innerHTML = `
             <div style="background:#fff; border-radius:16px; padding:32px; width:100%; max-width:440px; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
                 <h3 style="margin:0 0 6px; font-family:'Playfair Display',serif; font-size:1.4rem;">Almost done!</h3>
-                <p style="margin:0 0 20px; color:#666; font-size:0.9rem;">Fill in your contact details so we can confirm your order.</p>
+                <p style="margin:0 0 20px; color:#666; font-size:0.9rem;">Fill in your contact details so we can confirm your custom cake order.</p>
                 <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px; color:#333;">Full Name *</label>
                 <input id="cd-name" type="text" placeholder="Your full name" style="width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:12px;">
                 <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px; color:#333;">Phone Number *</label>
@@ -833,6 +678,10 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
         `;
         document.body.appendChild(modal);
+
+        document.getElementById('cd-name').value  = prefillName;
+        document.getElementById('cd-phone').value = prefillPhone;
+        document.getElementById('cd-email').value = prefillEmail;
 
         document.getElementById('cd-cancel').addEventListener('click', () => modal.remove());
         modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
@@ -856,76 +705,48 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        const submitBtn = document.getElementById('cd-submit');
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Submitting...';
+        const placeOrderBtn = document.getElementById('cd-submit');
+        placeOrderBtn.disabled = true;
+        placeOrderBtn.textContent = 'Submitting...';
         errorEl.style.display = 'none';
 
         try {
             const fd = new FormData();
 
-            // Customer details
             fd.append('customerName', name);
             fd.append('phone', phone);
             fd.append('email', email);
-            fd.append('orderMode', currentMode);
+            fd.append('orderMode', 'unified');
 
-            if (currentMode === 'regular') {
-                fd.append('flavor',   order.base  ? order.base.name  : 'Not specified');
-                fd.append('size',     order.size  ? `${order.size.inches}"` : '8"');
-                fd.append('layers',   order.layers ? String(order.layers.count) : '2');
-                fd.append('icing',    order.icing ? order.icing.name : 'Not specified');
-                fd.append('fillings', order.fillings.map(f => f.name).join(', '));
-                fd.append('extras',   order.extras.map(e => e.name).join(', '));
-                fd.append('specialRequest', order.specialRequest || '');
+            fd.append('flavor',   order.base  ? order.base.name : 'Not specified');
+            fd.append('size',     order.size  ? `${order.size.inches}"` : '8"');
+            fd.append('layers',   order.layers ? String(order.layers.count) : '2');
+            fd.append('tiers',    order.tiers  ? String(order.tiers.count)  : '1');
+            fd.append('icing',    order.icing ? order.icing.name : 'Not specified');
+            fd.append('fillings', order.fillings.map(f => f.name).join(', '));
+            fd.append('extras',   order.extras.map(e => e.name).join(', '));
 
-                // Compute base price (before size/layer upgrades)
-                const baseAmt = (order.base ? order.base.price : 0) +
-                                order.fillings.reduce((s, f) => s + f.price, 0) +
-                                (order.icing ? order.icing.price : 0) +
-                                order.extras.reduce((s, e) => s + e.price, 0);
-                const upgrades = order.size.price + order.layers.price;
-                fd.append('basePrice',    String(baseAmt));
-                fd.append('upgradesTotal', String(upgrades));
-                fd.append('finalPrice',   String(Math.round(order.total)));
+            fd.append('occasion',   order.occasion   || '');
+            fd.append('eventDate',  order.eventDate  || '');
+            fd.append('guestCount', order.guestCount || '');
+            fd.append('colorTheme', order.colorTheme || '');
+            fd.append('venueType',  order.venueType  || '');
+            fd.append('specialRequest', order.specialRequest || '');
 
-                // Attach image file
-                const imgInput = document.getElementById('image-upload');
-                if (imgInput && imgInput.files[0]) fd.append('referenceImage', imgInput.files[0]);
+            const fillingsSum = order.fillings.reduce((s, f) => s + f.price, 0);
+            const extrasSum   = order.extras.reduce((s, e) => s + e.price, 0);
+            const baseParts   = (order.base ? order.base.price : 0) + fillingsSum + (order.icing ? order.icing.price : 0);
+            const upgrades    = order.size.price + order.layers.price + order.tiers.price + extrasSum;
 
-            } else {
-                fd.append('occasion',   order.occasion ? order.occasion.name : '');
-                fd.append('flavor',     order.spBase   ? order.spBase.name   : 'Not specified');
-                fd.append('icing',      order.spIcing  ? order.spIcing.name  : 'Not specified');
-                fd.append('tiers',      String(order.tiers.count));
-                fd.append('eventDate',  order.eventDate  || '');
-                fd.append('guestCount', order.guestCount || '');
-                fd.append('colorTheme', order.colorTheme || '');
-                fd.append('venueType',  order.venueType  || '');
-                fd.append('eventDecorations', order.eventDecorations.map(d => d.name).join(', '));
-                fd.append('specialRequest', order.spSpecialRequest || '');
+            fd.append('basePrice',     String(baseParts));
+            fd.append('upgradesTotal', String(upgrades));
+            fd.append('finalPrice',    String(Math.round(order.total)));
 
-                const occasionAmt = order.occasion ? order.occasion.price : 0;
-                const upgrades = order.tiers.price +
-                                 (order.spBase  ? order.spBase.price  : 0) +
-                                 (order.spIcing ? order.spIcing.price : 0) +
-                                 order.eventDecorations.reduce((s, d) => s + d.price, 0);
-                fd.append('basePrice',     String(occasionAmt));
-                fd.append('upgradesTotal', String(upgrades));
-                fd.append('finalPrice',    String(Math.round(order.total)));
-
-                // Attach special occasion image
-                const spImgInput = document.getElementById('sp-image-upload');
-                if (spImgInput && spImgInput.files[0]) fd.append('referenceImage', spImgInput.files[0]);
+            if (imageUpload && imageUpload.files[0]) {
+                fd.append('referenceImage', imageUpload.files[0]);
             }
 
-            const API_BASE = '/api';
-            const res = await fetch(`${API_BASE}/orders/custom`, {
-                method: 'POST',
-                body: fd
-                // Do NOT set Content-Type header — browser sets multipart/form-data with boundary automatically
-            });
-
+            const res  = await fetch('/api/orders/custom', { method: 'POST', body: fd });
             const data = await res.json();
 
             if (res.ok && data.success) {
@@ -933,46 +754,44 @@ document.addEventListener('DOMContentLoaded', function () {
                 localStorage.removeItem('cloudbake_draft');
 
                 const orderId = String(data.data._id).slice(-6).toUpperCase();
-                if (orderIdEl)    orderIdEl.textContent = orderId;
-                if (modalTitle)   modalTitle.textContent  = currentMode === 'special'
-                    ? 'Your special occasion cake order has been received!'
-                    : 'Your custom cake order has been received!';
-                if (modalMessage) modalMessage.textContent = currentMode === 'special'
-                    ? 'Our event cake specialists will call you within 24 hours to confirm every detail.'
-                    : "We'll contact you within 2 hours to confirm details and provide an exact quote.";
+                if (orderIdEl) orderIdEl.textContent = orderId;
+                const isEventCake = Boolean(order.occasion || order.tiers.count > 1);
+                if (modalTitle) {
+                    modalTitle.textContent = 'Your custom cake order has been received!';
+                }
+                if (modalMessage) {
+                    modalMessage.textContent = isEventCake
+                        ? 'Our cake specialists will contact you within 24 hours to confirm every event detail and delivery schedule.'
+                        : "We'll contact you shortly to confirm details and provide final confirmation.";
+                }
 
                 successModal.style.display = 'flex';
             } else {
                 errorEl.textContent = data.message || 'Submission failed. Please try again.';
                 errorEl.style.display = 'block';
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Place Order';
+                placeOrderBtn.disabled = false;
+                placeOrderBtn.textContent = 'Place Order';
             }
         } catch (err) {
             console.error('Order submission error:', err);
             errorEl.textContent = 'Network error — could not reach server. Please try again.';
             errorEl.style.display = 'block';
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Place Order';
+            placeOrderBtn.disabled = false;
+            placeOrderBtn.textContent = 'Place Order';
         }
     }
 
     /* ============================================================
        HELPERS
     ============================================================ */
-    function scrollToSummary() {
-        document.querySelector('.custom-summary').scrollIntoView({ behavior: 'smooth' });
-    }
-
     function closeModal() {
         successModal.style.display = 'none';
     }
 
     function resetForm() {
         closeModal();
-        clearAllSelections();
+        clearAllSelections(true);
         currentStep = 1;
-        updateModeDisplay();
         updateStepDisplay();
     }
 
@@ -1015,7 +834,4 @@ document.addEventListener('DOMContentLoaded', function () {
         const colors = { success: '#4cd964', error: '#ff3b30', warning: '#ff9500' };
         return colors[type] || '#007aff';
     }
-
-    // Expose to inline onclick
-    window.removeUploadedImage = removeUploadedImage;
 });

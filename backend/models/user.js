@@ -9,20 +9,10 @@ const userSchema = new mongoose.Schema({
     city: { type: String, default: 'Kathmandu', trim: true, maxlength: 50 },
     postalCode: { type: String, default: '44600', trim: true, maxlength: 20 },
     password: { type: String, required: true },
-    role: { type: String, default: 'customer', trim: true },
+    role: { type: String, default: 'customer', trim: true, enum: ['customer', 'admin'] },
     points: { type: Number, default: 0 },
     tier: { type: String, default: 'Bronze', trim: true, enum: ['Bronze', 'Silver', 'Gold', 'Platinum', 'bronze', 'silver', 'gold', 'platinum'] },
-    createdAt: { type: Date, default: Date.now },
-    type: { type: String, default: 'customer', trim: true, enum: ['customer', 'wholesale', 'admin'] },
-    isApprovedWholesale: { type: Boolean, default: false },
-
-    businessName: { type: String, trim: true, maxlength: 100 },
-    businessType: { type: String, trim: true, maxlength: 100 },
-    businessPhone: { type: String, trim: true, maxlength: 20 },
-    taxId: { type: String, trim: true, maxlength: 50 },
-    monthlyVolume: { type: String, trim: true, maxlength: 50 },
-    requirements: { type: String, trim: true, maxlength: 1000 },
-    subscription: { type: String, trim: true, maxlength: 100 }
+    createdAt: { type: Date, default: Date.now }
 });
 
 userSchema.pre('save', async function() {

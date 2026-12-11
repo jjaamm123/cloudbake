@@ -7,7 +7,7 @@ const Order = require('./models/order');
 // Load env variables
 dotenv.config();
 
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/cloudbake';
+const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/cloudbake';
 
 const seedDatabase = async () => {
     try {
@@ -26,26 +26,14 @@ const seedDatabase = async () => {
             name: 'CloudBake Admin',
             email: 'admin@cloudbake.com',
             password: 'admin123', // Will be hashed by pre-save hook
-            role: 'admin',
-            type: 'admin'
+            role: 'admin'
         });
 
         const customerUser = await User.create({
             name: 'Test Customer',
             email: 'customer@example.com',
             password: 'password123',
-            type: 'customer'
-        });
-
-        const wholesaleUser = await User.create({
-            name: 'Wholesale Bakery Co.',
-            email: 'wholesale@example.com',
-            password: 'wholesale123',
-            type: 'wholesale',
-            isApprovedWholesale: true,
-            businessName: 'Wholesale Bakery Co.',
-            businessType: 'Cafe',
-            businessPhone: '123-456-7890'
+            role: 'customer'
         });
 
         // 3. Seed Products
@@ -55,72 +43,80 @@ const seedDatabase = async () => {
                 name: 'Classic Chocolate Cake',
                 description: 'Rich, moist chocolate cake with dark chocolate ganache.',
                 price: 1500,
-                category: 'cake',
-                image: '/uploads/chocolate_cake.jpg',
-                rating: 4.8,
+                category: 'Cakes',
+                image: 'img/chocolate-fudge.jpg',
+                rating: 0,
+                numReviews: 0,
                 stock: 12
             },
             {
-                name: 'Vanilla Bean Cupcake',
-                description: 'Fluffy vanilla cupcake topped with vanilla buttercream.',
-                price: 150,
-                category: 'cupcake',
-                image: '/uploads/vanilla_cupcake.jpg',
-                rating: 4.5,
-                stock: 30
-            },
-            {
-                name: 'Strawberry Croissant',
-                description: 'Flaky pastry filled with fresh strawberries and cream.',
-                price: 350,
-                category: 'pastry',
-                image: '/uploads/strawberry_croissant.jpg',
-                rating: 4.9,
-                stock: 3 // Low stock item
-            },
-            {
-                name: 'Matcha Green Tea Donut',
-                description: 'Glazed donut infused with premium matcha green tea.',
-                price: 200,
-                category: 'donuts',
-                image: '/uploads/matcha_donut.jpg',
-                rating: 4.2,
+                name: 'Vanilla Cloud Sponge',
+                description: 'Fluffy vanilla sponge layered with light buttercream.',
+                price: 850,
+                category: 'Cakes',
+                image: 'img/vanilla-c.jpg',
+                rating: 0,
+                numReviews: 0,
                 stock: 15
             },
             {
-                name: 'Sourdough Loaf',
-                description: 'Freshly baked artisanal sourdough bread.',
+                name: 'Butter Croissant',
+                description: 'Flaky pastry baked fresh daily with pure butter.',
+                price: 180,
+                category: 'Pastries',
+                image: 'img/croissant.jpg',
+                rating: 0,
+                numReviews: 0,
+                stock: 3
+            },
+            {
+                name: 'Classic Glazed Donuts',
+                description: 'Soft yeast-raised donuts with warm sugar glaze.',
+                price: 120,
+                category: 'Donuts',
+                image: 'img/donuts.jpg',
+                rating: 0,
+                numReviews: 0,
+                stock: 15
+            },
+            {
+                name: 'Artisan Dough Loaf',
+                description: 'Freshly baked artisanal loaf with crisp crust.',
                 price: 450,
-                category: 'breads',
-                image: '/uploads/sourdough.jpg',
-                rating: 4.7,
+                category: 'Breads',
+                image: 'img/dough.jpg',
+                rating: 0,
+                numReviews: 0,
                 stock: 8
             },
             {
                 name: 'Red Velvet Cake',
                 description: 'Classic red velvet layered with cream cheese frosting.',
                 price: 1800,
-                category: 'cake',
-                image: '/uploads/red_velvet.jpg',
-                rating: 4.6,
-                stock: 4 // Low stock item
+                category: 'Cakes',
+                image: 'img/red-velvet.jpg',
+                rating: 0,
+                numReviews: 0,
+                stock: 4
             },
             {
-                name: 'Chocolate Chip Cookies (Half Dozen)',
-                description: 'Chewy and soft cookies packed with chocolate chips.',
-                price: 600,
-                category: 'cookie',
-                image: '/uploads/chocolate_cookies.jpg',
-                rating: 4.9,
+                name: 'Blueberry Muffins',
+                description: 'Warm, fluffy morning muffins packed with berries.',
+                price: 160,
+                category: 'Pastries',
+                image: 'img/muffins.jpg',
+                rating: 0,
+                numReviews: 0,
                 stock: 25
             },
             {
-                name: 'Seasonal Fruit Tart',
-                description: 'Crisp pastry shell filled with custard and topped with fresh seasonal fruit.',
-                price: 1200,
-                category: 'seasonal',
-                image: '/uploads/fruit_tart.jpg',
-                rating: 4.4,
+                name: 'Seasonal Fresh Berry Tart',
+                description: 'Crisp pastry shell filled with custard and fresh seasonal berries.',
+                price: 320,
+                category: 'Seasonal',
+                image: 'img/berries.jpg',
+                rating: 0,
+                numReviews: 0,
                 stock: 6
             }
         ]);

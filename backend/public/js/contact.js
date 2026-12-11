@@ -1,25 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
-    initFAQAccordion();
     initContactForm();
     setCurrentYear();
 });
-
-function initFAQAccordion() {
-    const faqItems = document.querySelectorAll('.faq-item');
-    
-    faqItems.forEach(item => {
-        const question = item.querySelector('.faq-question');
-        
-        question.addEventListener('click', () => {
-            faqItems.forEach(otherItem => {
-                if (otherItem !== item && otherItem.classList.contains('active')) {
-                    otherItem.classList.remove('active');
-                }
-            });
-            item.classList.toggle('active');
-        });
-    });
-}
 
 function initContactForm() {
     const contactForm = document.getElementById('contact-form');
@@ -30,6 +12,7 @@ function initContactForm() {
 
         const name    = document.getElementById('name').value.trim();
         const email   = document.getElementById('email').value.trim();
+        const phone   = document.getElementById('phone')?.value?.trim() || '';
         const subject = document.getElementById('subject').value;
         const message = document.getElementById('message').value.trim();
 
@@ -55,7 +38,7 @@ function initContactForm() {
             const res = await fetch('/api/contact', {
                 method:  'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ name, email, subject, message })
+                body:    JSON.stringify({ name, email, phone, subject, message })
             });
 
             const data = await res.json();

@@ -4,6 +4,7 @@ const {
     getAllProducts,
     searchProducts,
     getPersonalizedRecommendations,
+    getRecentReviews,
     getProductReviews,
     checkCanReview,
     addOrUpdateReview
@@ -19,6 +20,11 @@ router.get('/recommendations/personalized', getPersonalizedRecommendations);
 // @route   GET /api/products/search?q=...
 // @access  Public
 router.get('/search', searchProducts);
+
+// @desc    Fetch recent verified customer reviews for homepage
+// @route   GET /api/products/reviews/recent
+// @access  Public
+router.get('/reviews/recent', getRecentReviews);
 
 // @desc    Fetch all reviews for a product
 // @route   GET /api/products/:id/reviews

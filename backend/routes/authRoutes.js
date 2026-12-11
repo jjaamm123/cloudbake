@@ -14,10 +14,14 @@ const generateToken = (id, rememberMe = false) =>
     jwt.sign({ id }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: rememberMe ? '30d' : '1d' });
 
 router.post('/register', async (req, res) => {
-    const { name, email, password, type, phone, address, city, postalCode } = req.body;
+    const { name, email, password, phone, address, city, postalCode } = req.body;
 
     try {
         await connectDB();
+        if (!name || !email || !password) {
+            return res.status(400).json({ message: 'Name, email, and password are required' });
+        }
+
         const userExists = await User.findOne({ email });
         if (userExists)
             return res.status(400).json({ message: 'User already exists' });
@@ -31,7 +35,7 @@ router.post('/register', async (req, res) => {
             city: city || 'Kathmandu',
             postalCode: postalCode || '44600',
             password,
-            role:   type === 'wholesale' ? 'wholesale_pending' : 'customer',
+            role:   'customer',
             points: startingPoints,
             tier:   getTierFromPoints(startingPoints)
         });
@@ -98,7 +102,7 @@ router.post('/login', async (req, res) => {
             const lastOrder = orders && orders.length > 0 ? orders[0] : null;
             const shippingAddress = lastOrder?.shippingAddress || {};
 
-            const phone = user.phone || shippingAddress.phone || user.businessPhone || '';
+            const phone = user.phone || shippingAddress.phone || '';
             const address = user.address || shippingAddress.address || '';
             const city = user.city || shippingAddress.city || 'Kathmandu';
             const postalCode = user.postalCode || shippingAddress.postalCode || '44600';
@@ -151,7 +155,7 @@ router.get('/profile', protect, async (req, res) => {
             _id:          user._id,
             name:         user.name,
             email:        user.email,
-            phone:        user.phone || shippingAddress.phone || user.businessPhone || '',
+            phone:        user.phone || shippingAddress.phone || '',
             address:      user.address || shippingAddress.address || '',
             city:         user.city || shippingAddress.city || 'Kathmandu',
             postalCode:   user.postalCode || shippingAddress.postalCode || '44600',
@@ -197,6 +201,36 @@ router.put('/profile', protect, async (req, res) => {
         });
     } catch (error) {
         console.error(error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+});
+
+router.put('/password', protect, async (req, res) => {
+    try {
+        await connectDB();
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ message: 'Current password and new password are required' });
+        }
+        if (newPassword.length < 6) {
+            return res.status(400).json({ message: 'New password must be at least 6 characters' });
+        }
+
+        const user = await User.findById(req.user._id);
+        if (!user) return res.status(404).json({ message: 'User not found' });
+
+        const isMatch = await user.matchPassword(currentPassword);
+        if (!isMatch) {
+            return res.status(401).json({ message: 'Current password is incorrect' });
+        }
+
+        user.password = newPassword;
+        await user.save();
+
+        res.json({ success: true, message: 'Password updated successfully' });
+    } catch (error) {
+        console.error('Password change error:', error);
         res.status(500).json({ message: 'Server Error' });
     }
 });

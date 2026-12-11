@@ -32,7 +32,7 @@ router.post('/custom', upload.single('referenceImage'), async (req, res) => {
 
         const customOrder = new CustomOrder({
             customerName, email, phone,
-            orderMode: orderMode || 'regular',
+            orderMode: orderMode || 'unified',
             flavor:     flavor     || 'Not specified',
             size:       size       || '8"',
             layers:     layers     || '2',

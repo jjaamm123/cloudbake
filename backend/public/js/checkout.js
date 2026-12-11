@@ -139,79 +139,44 @@ class CheckoutManager {
 
     async getCheckoutRecommendations() {
         try {
-            const res = await fetch('/api/products');
-            if (!res.ok) return [];
-            const products = await res.json();
-            if (!products || products.length === 0) return [];
+            const headers = {};
+            if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
 
-            const cartNames = new Set(this.cart.map(i => i.name.toLowerCase().trim()));
-            const cartIds   = new Set(this.cart.map(i => i.id));
-
-            // Categories in checkout cart
-            const cartCategories = new Set();
-            for (const cartItem of this.cart) {
-                const matched = products.find(p => 
-                    p._id === cartItem.id || 
-                    p.name.toLowerCase().trim() === cartItem.name.toLowerCase().trim()
-                );
-                if (matched) cartCategories.add(matched.category);
+            const cartIds = this.cart.map(i => i.id).filter(Boolean);
+            const params = new URLSearchParams({ limit: '5' });
+            if (cartIds.length > 0) {
+                params.set('excludeIds', cartIds.join(','));
+                params.set('cartIds', cartIds.join(','));
             }
 
-            // Exclude already added and unavailable
-            const candidateProducts = products.filter(p => {
-                if (p.isAvailable === false) return false;
-                if (cartNames.has(p.name.toLowerCase().trim())) return false;
-                if (cartIds.has(p._id)) return false;
-                return true;
-            });
+            const res = await fetch(`/api/products/recommendations/personalized?${params.toString()}`, { headers });
+            if (!res.ok) return { personalized: false, items: [] };
+            const data = await res.json();
 
-            // Complementary category pairings
-            const complementaryMap = {
-                'Cakes': ['Pastries', 'Donuts', 'Seasonal'],
-                'Pastries': ['Cakes', 'Donuts', 'Breads'],
-                'Donuts': ['Pastries', 'Breads', 'Cakes'],
-                'Breads': ['Pastries', 'Cakes', 'Seasonal'],
-                'Seasonal': ['Cakes', 'Pastries']
-            };
+            const cartCleanNames = new Set(
+                this.cart.map(i => String(i.name || '').replace(/\s*\((piece|whole)\)\s*$/i, '').trim().toLowerCase())
+            );
+            const cartIdSet = new Set(cartIds);
 
-            const scored = candidateProducts.map(p => {
-                let score = (p.rating || 4.5) * 2;
-                if (p.isSpecial) score += 3;
+            const items = (data.recommendations || [])
+                .filter(p => !cartIdSet.has(p._id) && !cartCleanNames.has(String(p.name || '').trim().toLowerCase()))
+                .map(p => {
+                    const variant = p.defaultVariant || (p.sellAsPiece && p.pieceStock > 0 ? 'piece' : p.sellAsWhole && p.wholeStock > 0 ? 'whole' : '');
+                    const priceNum = p.defaultPrice ?? (variant === 'piece' ? p.piecePrice : variant === 'whole' ? p.wholePrice : p.price) ?? 0;
+                    return {
+                        id:      p._id,
+                        name:    p.name,
+                        price:   `Rs ${priceNum}`,
+                        variant: variant,
+                        image:   p.image || 'img/donut-1-svgrepo-com.svg',
+                        tag:     p.affinityTag || (data.personalized ? 'For You' : 'Best Seller')
+                    };
+                });
 
-                if (cartCategories.has(p.category)) score += 5;
-                for (const cat of cartCategories) {
-                    if ((complementaryMap[cat] || []).includes(p.category)) {
-                        score += 3;
-                    }
-                }
-                return { product: p, score };
-            });
-
-            scored.sort((a, b) => b.score - a.score);
-
-            return scored.slice(0, 5).map(item => {
-                const p = item.product;
-                let displayPrice = `Rs ${p.price || 0}`;
-                if (p.sellAsPiece && p.piecePrice) displayPrice = `Rs ${p.piecePrice}`;
-                else if (p.sellAsWhole && p.wholePrice) displayPrice = `Rs ${p.wholePrice}`;
-
-                let tag = '';
-                if (p.isSpecial) tag = 'Chef Special';
-                else if (cartCategories.has(p.category)) tag = 'Pairs Well';
-                else if (p.rating >= 4.8) tag = 'Popular';
-                else tag = p.category || 'Treat';
-
-                return {
-                    id:    p._id,
-                    name:  p.name,
-                    price: displayPrice,
-                    image: p.image || 'img/donut-1-svgrepo-com.svg',
-                    tag:   tag
-                };
-            });
+            return { personalized: Boolean(data.personalized), items };
         } catch (e) {
             console.error('Error fetching checkout recommendations:', e);
-            return [];
+            return { personalized: false, items: [] };
         }
     }
 
@@ -221,7 +186,7 @@ class CheckoutManager {
 
         document.querySelectorAll('#checkout-recommendations, .checkout-rec-section').forEach(el => el.remove());
 
-        const recs = await this.getCheckoutRecommendations();
+        const { personalized, items: recs } = await this.getCheckoutRecommendations();
         if (currentSeq !== this._checkoutRecSeq) return;
 
         document.querySelectorAll('#checkout-recommendations, .checkout-rec-section').forEach(el => el.remove());
@@ -238,7 +203,7 @@ class CheckoutManager {
             <div class="checkout-rec-header">
                 <i class="fas fa-fire-alt"></i>
                 <span>Complete your order</span>
-                <span class="checkout-rec-sub">Strictly selected from our bakery menu</span>
+                <span class="checkout-rec-sub">${personalized ? 'Picked from your past orders &amp; cart' : 'Our most-ordered best sellers'}</span>
             </div>
             <div class="checkout-rec-list">
                 ${recs.map(item => `
@@ -256,6 +221,7 @@ class CheckoutManager {
                                 data-rec-id="${item.id}"
                                 data-rec-name="${item.name}"
                                 data-rec-price="${item.price}"
+                                data-rec-variant="${item.variant || ''}"
                                 data-rec-image="${item.image}">
                             <i class="fas fa-plus"></i> Add
                         </button>
@@ -268,9 +234,15 @@ class CheckoutManager {
         wrapper.querySelectorAll('.checkout-rec-add').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const b = e.currentTarget;
+                const variant = b.dataset.recVariant || '';
+                const label = variant === 'piece' ? ' (Piece)' : variant === 'whole' ? ' (Whole)' : '';
                 this.addToCart({
-                    id: b.dataset.recId, name: b.dataset.recName,
-                    price: b.dataset.recPrice, image: b.dataset.recImage, quantity: 1
+                    id: b.dataset.recId,
+                    name: b.dataset.recName + label,
+                    price: b.dataset.recPrice,
+                    image: b.dataset.recImage,
+                    quantity: 1,
+                    variant: variant
                 });
                 b.disabled  = true;
                 b.innerHTML = '<i class="fas fa-check"></i> Added';

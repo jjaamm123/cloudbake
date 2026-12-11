@@ -123,36 +123,6 @@ const replyToMessage = async (req, res) => {
     }
 };
 
-// ─── WHOLESALE ───────────────────────────────────────────────
-
-const getWholesaleApps = async (req, res) => {
-    try {
-        await connectDB();
-        const apps = await User.find({ type: 'wholesale', isApprovedWholesale: false });
-        res.status(200).json({ success: true, data: apps });
-    } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
-    }
-};
-
-const approveWholesale = async (req, res) => {
-    try {
-        await connectDB();
-        const user = await User.findByIdAndUpdate(req.params.id, { isApprovedWholesale: true }, { new: true });
-        if (user) {
-            try {
-                const { sendWholesaleApprovalEmail } = require('../utils/emailService');
-                await sendWholesaleApprovalEmail(user);
-            } catch (emailErr) {
-                console.error('Failed to send wholesale approval email:', emailErr.message);
-            }
-        }
-        res.status(200).json({ success: true, message: 'Wholesale account approved!' });
-    } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
-    }
-};
-
 // ─── PROMOS ──────────────────────────────────────────────────
 
 const createPromo = async (req, res) => {
@@ -240,7 +210,7 @@ const getAllUsers = async (req, res) => {
     try {
         await connectDB();
         const users = await User.find()
-            .select('name email points tier role type createdAt')
+            .select('name email points tier role createdAt')
             .sort({ createdAt: -1 });
         res.json({ success: true, data: users });
     } catch (error) {
@@ -330,7 +300,13 @@ const getAnalytics = async (req, res) => {
     try {
         await connectDB();
         const totalOrdersCount = await Order.countDocuments();
-        const lowStockCount = await Product.countDocuments({ stock: { $lt: 5 } });
+        const allProducts = await Product.find({ isAvailable: { $ne: false } }).lean();
+        const lowStockCount = allProducts.filter(p => {
+            if (p.sellAsPiece && (p.pieceStock || 0) < 5) return true;
+            if (p.sellAsWhole && (p.wholeStock || 0) < 5) return true;
+            if (!p.sellAsPiece && !p.sellAsWhole && (p.stock || 0) < 5) return true;
+            return false;
+        }).length;
         
         const revenueAggregation = await Order.aggregate([
             { $match: { status: 'Delivered' } },
@@ -361,9 +337,6 @@ module.exports = {
     // Messages
     getContactQueries,
     replyToMessage,
-    // Wholesale
-    getWholesaleApps,
-    approveWholesale,
     // Promos
     createPromo,
     getAllPromos,

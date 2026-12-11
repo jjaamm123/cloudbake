@@ -3,6 +3,7 @@ const router  = express.Router();
 const User    = require('../models/user');
 const Order   = require('../models/order');
 const Product = require('../models/product');
+const Review  = require('../models/Review');
 const connectDB = require('../config/db');
 
 // @route   GET /api/stats/homepage
@@ -22,12 +23,12 @@ router.get('/homepage', async (req, res) => {
         const distinctHappyUsers = await Order.distinct('user', { status: { $ne: 'Cancelled' } });
         const happyCustomers = distinctHappyUsers.length;
 
-        // 4. Overall customer rating (average of active product ratings from DB)
-        const products = await Product.find({ isAvailable: { $ne: false } }, 'rating');
-        let averageRating = 4.9;
-        if (products.length > 0) {
-            const sum = products.reduce((acc, p) => acc + (p.rating || 4.5), 0);
-            averageRating = parseFloat((sum / products.length).toFixed(1));
+        // 4. Overall customer rating (real average from Review collection in MongoDB)
+        const reviews = await Review.find({}, 'rating').lean();
+        let averageRating = 0;
+        if (reviews.length > 0) {
+            const sum = reviews.reduce((acc, r) => acc + (r.rating || 0), 0);
+            averageRating = parseFloat((sum / reviews.length).toFixed(1));
         }
 
         res.json({

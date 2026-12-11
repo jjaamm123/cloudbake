@@ -5,7 +5,7 @@ const Message = require('../models/Message');
 const connectDB = require('../config/db');
 
 router.post('/', async (req, res) => {
-    const { name, email, subject, message } = req.body;
+    const { name, email, phone, subject, message } = req.body;
 
     if (!name || !email || !message) {
         return res.status(400).json({
@@ -20,13 +20,11 @@ router.post('/', async (req, res) => {
 
     try {
         await connectDB();
-        // 2. Create a new message document
         const newMessage = new Message({
-            name,
-            email,
-            // If your website form has a subject line, you can add it to the model later, 
-            // but for now we'll just save the required fields we setup earlier.
-            message: subject ? `[Subject: ${subject}] ${message}` : message 
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone ? String(phone).trim() : '',
+            message: subject ? `[Subject: ${subject}] ${message.trim()}` : message.trim()
         });
 
         // 3. Save it directly to MongoDB

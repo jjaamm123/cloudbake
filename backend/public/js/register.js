@@ -1,8 +1,5 @@
 document.addEventListener('DOMContentLoaded', function() {
-    const tabBtns = document.querySelectorAll('.tab-btn');
-    const forms = document.querySelectorAll('.register-form');
     const customerForm = document.getElementById('customerForm');
-    const wholesaleForm = document.getElementById('wholesaleForm');
     const successModal = document.getElementById('successModal');
     const modalTitle = document.getElementById('modalTitle');
     const modalMessage = document.getElementById('modalMessage');
@@ -11,29 +8,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const toast = document.createElement('div');
     toast.className = 'toast';
     document.body.appendChild(toast);
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const userType = urlParams.get('type');
-
-    if (userType === 'wholesale') {
-        switchToWholesale();
-    }
-
-    tabBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-            const tab = this.dataset.tab;
-            
-            tabBtns.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            
-            forms.forEach(form => form.classList.remove('active'));
-            document.getElementById(`${tab}Form`).classList.add('active');
-            
-            if (tab === 'wholesale') {
-                document.querySelector('.wholesale-jump').scrollIntoView({ behavior: 'smooth' });
-            }
-        });
-    });
 
     const togglePasswordBtns = document.querySelectorAll('.toggle-password');
     togglePasswordBtns.forEach(btn => {
@@ -130,37 +104,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         const formData = {
-            type: 'customer',
-            firstName: document.getElementById('firstName').value,
-            lastName: document.getElementById('lastName').value,
-            email: document.getElementById('email').value,
-            phone: document.getElementById('phone').value || null,
-            birthday: document.getElementById('birthday').value || null,
-            newsletter: document.getElementById('newsletter').checked
-        };
-        
-        await submitRegistration(formData);
-    });
-
-    wholesaleForm.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        
-        if (!validateWholesaleForm()) {
-            showToast('Please fill all required fields correctly', 'error');
-            return;
-        }
-        
-        const formData = {
-            type: 'wholesale',
-            businessName: document.getElementById('businessName').value,
-            businessType: document.getElementById('businessType').value,
-            contactName: document.getElementById('contactName').value,
-            businessEmail: document.getElementById('businessEmail').value,
-            businessPhone: document.getElementById('businessPhone').value,
-            taxId: document.getElementById('taxId').value || null,
-            monthlyVolume: document.getElementById('monthlyVolume').value,
-            requirements: document.getElementById('requirements').value || null,
-            subscription: document.querySelector('input[name="subscription"]:checked').value
+            firstName: document.getElementById('firstName').value.trim(),
+            lastName: document.getElementById('lastName').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            phone: document.getElementById('phone').value.trim()
         };
         
         await submitRegistration(formData);
@@ -303,64 +250,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         if (!terms.checked) {
-            showToast('Please agree to the Terms of Service', 'error');
-            isValid = false;
-        }
-        
-        return isValid;
-    }
-
-    function validateWholesaleForm() {
-        const requiredFields = [
-            'businessName',
-            'businessType',
-            'contactName',
-            'businessEmail',
-            'businessPhone',
-            'monthlyVolume'
-        ];
-        
-        let isValid = true;
-        
-        requiredFields.forEach(fieldId => {
-            const field = document.getElementById(fieldId);
-            if (!field.value.trim()) {
-                markInvalid(field);
-                isValid = false;
-            } else {
-                markValid(field);
-            }
-        });
-        
-        const email = document.getElementById('businessEmail');
-        if (email.value && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/.test(email.value)) {
-            markInvalid(email);
-            isValid = false;
-        }
-
-        // NEW: Validate the Wholesale Passwords
-        const wPassword = document.getElementById('wholesalePassword');
-        const wConfirm = document.getElementById('wholesaleConfirmPassword');
-        
-        if (wPassword.value.length < 8) {
-            showToast('Password must be at least 8 characters', 'error');
-            markInvalid(wPassword);
-            isValid = false;
-        } else {
-            markValid(wPassword);
-        }
-        
-        if (wPassword.value !== wConfirm.value) {
-            showToast('Passwords do not match', 'error');
-            markInvalid(wConfirm);
-            isValid = false;
-        } else if (wConfirm.value.length > 0) {
-            markValid(wConfirm);
-        }
-        
-        const terms = document.getElementById('wholesaleTerms');
-        if (!terms.checked) {
-            showToast('Please agree to the Wholesale Terms', 'error');
+            showToast('Please confirm your registration details', 'error');
             isValid = false;
         }
         
@@ -386,21 +276,13 @@ document.addEventListener('DOMContentLoaded', function() {
         if (spinner) spinner.style.display = 'block';
         
         try {
-            // 2. Prepare the data for the backend
             const payload = {
-                name: formData.type === 'customer' ? `${formData.firstName} ${formData.lastName}` : formData.contactName,
-                email: formData.type === 'customer' ? formData.email : formData.businessEmail,
-                
-                // FIX: Grab the correct password based on which tab they are using!
-                password: formData.type === 'customer' 
-                    ? document.getElementById('password').value 
-                    : document.getElementById('wholesalePassword').value, 
-                    
-                type: formData.type,
-                ...formData 
+                name: `${formData.firstName} ${formData.lastName}`,
+                email: formData.email,
+                phone: formData.phone,
+                password: document.getElementById('password').value
             };
 
-            // 3. Ensure this URL is exactly correct
             const response = await fetch('/api/auth/register', {
                 method: 'POST',
                 headers: {
@@ -409,7 +291,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 body: JSON.stringify(payload)
             });
 
-            // 4. Check if the response is actually JSON before parsing
             const contentType = response.headers.get("content-type");
             if (!contentType || !contentType.includes("application/json")) {
                 throw new Error("Server returned HTML instead of JSON. Check your API URL.");
@@ -417,32 +298,22 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const data = await response.json();
 
-            // 5. Handle Errors from the Backend
             if (!response.ok) {
                 throw new Error(data.message || 'Registration failed');
             }
 
-            // 6. Success! Save token if available
             if (data.token) {
+                localStorage.removeItem('cloudbake_viewed_products');
                 localStorage.setItem('cloudbakes_token', data.token);
                 localStorage.setItem('cloudbakes_user', JSON.stringify({
                     _id: data._id,
                     name: data.name,
                     email: data.email,
+                    phone: data.phone || '',
                     role: data.role,
                     points: data.points,
                     tier: data.tier
                 }));
-            } else {
-                // For wholesale, we don't log them in yet. Update the dashboard button.
-                const goToDashboardBtn = document.getElementById('goToDashboard');
-                if (goToDashboardBtn) {
-                    goToDashboardBtn.textContent = 'Back to Home';
-                    goToDashboardBtn.onclick = function(e) {
-                        e.preventDefault();
-                        window.location.href = 'index.html';
-                    };
-                }
             }
             
             showSuccessModal(data);
@@ -457,18 +328,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function showSuccessModal(user) {
-        if (user.type === 'customer') {
-            modalTitle.textContent = 'Welcome to CloudBake!';
-            modalMessage.textContent = `Hi ${user.name.split(' ')[0]}! Your account has been created successfully.`;
-            if(document.querySelector('.points')) document.querySelector('.points').textContent = user.points || 0;
-        } else {
-            modalTitle.textContent = 'Application Submitted!';
-            modalMessage.textContent = `Thank you ${user.contactName || user.name.split(' ')[0]}! Your wholesale application has been received.`;
-            if(document.querySelector('.points')) document.querySelector('.points').textContent = user.points || 0;
-            if(document.querySelector('.welcome-gift h3')) document.querySelector('.welcome-gift h3').textContent = 'Application Bonus!';
-            if(document.querySelector('.welcome-gift p')) document.querySelector('.welcome-gift p').innerHTML = `You'll receive <span class="points">${user.points || 0}</span> bonus points upon approval`;
+        modalTitle.textContent = 'Welcome to CloudBake!';
+        modalMessage.textContent = `Hi ${user.name.split(' ')[0]}! Your account has been created successfully.`;
+        if (document.querySelector('.points')) {
+            document.querySelector('.points').textContent = user.points ?? 10;
         }
-        
         successModal.style.display = 'flex';
     }
 
@@ -480,13 +344,6 @@ document.addEventListener('DOMContentLoaded', function() {
     goToDashboardBtn.addEventListener('click', function() {
         successModal.style.display = 'none';
         window.location.href = 'account.html';
-    });
-
-    document.querySelectorAll('.social-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const platform = this.classList.contains('google') ? 'Google' : 'Facebook';
-            showToast(`${platform} registration coming soon!`);
-        });
     });
 
     function showToast(message, type = 'info') {
@@ -535,18 +392,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         `;
         document.head.appendChild(style);
-    }
-
-    function switchToWholesale() {
-        tabBtns.forEach(b => b.classList.remove('active'));
-        document.querySelector('[data-tab="wholesale"]').classList.add('active');
-        
-        forms.forEach(form => form.classList.remove('active'));
-        wholesaleForm.classList.add('active');
-        
-        setTimeout(() => {
-            wholesaleForm.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
     }
 
     window.addEventListener('click', function(e) {

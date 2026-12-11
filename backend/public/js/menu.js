@@ -87,7 +87,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ─────────────────────────────────────────────────────────────────────
 
     // ── LocalStorage cache key ─────────────────────────────────────────────
-    const MENU_CACHE_KEY = 'cloudbake_menu';
+    const MENU_CACHE_KEY = 'cloudbake_menu_v2';
+    localStorage.removeItem('cloudbake_menu');
+
+    function updateMenuItemCount(count) {
+        const countEl = document.getElementById('menu-item-count');
+        if (countEl) {
+            countEl.textContent = `${count} Item${count === 1 ? '' : 's'} Available`;
+        }
+    }
 
     async function loadProducts() {
         // ── Step 1: Serve cached data instantly (stale-while-revalidate) ──────
@@ -95,6 +103,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (cached) {
             try {
                 allProducts = JSON.parse(cached);
+                updateMenuItemCount(allProducts.length);
                 renderProducts(allProducts);
                 // Skip the loading placeholder — cached content is already visible
             } catch {
@@ -112,6 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const res = await fetch('/api/products');
             const freshProducts = await res.json();
 
+            updateMenuItemCount(freshProducts.length);
             // Only re-render if the data has actually changed (avoids DOM thrashing)
             const freshJSON = JSON.stringify(freshProducts);
             if (freshJSON !== cached) {
@@ -173,9 +183,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // ── Stock badge (for legacy single-price items only) ──────────
             const stockBadge = (!hasOptions && item.stock > 0)
-                ? `<span class="stock-badge" style="background:#f1c40f;color:#333;padding:2px 8px;border-radius:12px;font-size:12px;margin-top:5px;display:inline-block;">Only ${item.stock} left!</span>`
+                ? `<span class="stock-badge" style="background:#f1c40f;color:#333;padding:3px 10px;border-radius:12px;font-size:12px;display:inline-block;">Only ${item.stock} left!</span>`
                 : (!hasOptions && item.stock === 0)
-                    ? `<span class="stock-badge out-of-stock" style="background:#e74c3c;color:white;padding:2px 8px;border-radius:12px;font-size:12px;margin-top:5px;display:inline-block;">Sold Out</span>`
+                    ? `<span class="stock-badge out-of-stock" style="background:#e74c3c;color:white;padding:3px 10px;border-radius:12px;font-size:12px;display:inline-block;">Sold Out</span>`
                     : '';
 
             // ── Build quantity <option> list ──────────────────────────────
@@ -191,7 +201,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <select class="variant-select" data-id="${item._id}"
                         data-piece-price="${item.piecePrice}" data-piece-stock="${item.pieceStock}"
                         data-whole-price="${item.wholePrice}" data-whole-stock="${item.wholeStock}"
-                        style="width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;cursor:pointer;">
+                        style="width:100%;height:36px;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     <option value="piece">🍰 Piece — Rs ${item.piecePrice}</option>
                     <option value="whole">🎂 Whole Cake — Rs ${item.wholePrice}</option>
                 </select>` : '';
@@ -212,9 +222,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             const btnDisabled = (isOutOfStock && !hasOptions) ? 'disabled style="background:#ccc;cursor:not-allowed;"' : '';
             const btnText     = (isOutOfStock && !hasOptions) ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
 
-            const starsHtml = getStarIcons(item.rating || 4.5);
-            const ratingScore = (item.rating || 4.5).toFixed(1);
             const reviewCount = item.numReviews || 0;
+            const hasRatings  = reviewCount > 0;
+            const starsHtml   = getStarIcons(hasRatings ? item.rating : 0);
+            const ratingScore = hasRatings ? Number(item.rating).toFixed(1) : 'No ratings yet';
 
             const card = document.createElement('div');
             card.className = 'menu-item';
@@ -222,27 +233,32 @@ document.addEventListener('DOMContentLoaded', async () => {
             card.setAttribute('data-id', item._id);
             card.style.opacity = cardOpacity;
 
+            const imgSrc = (item.image && (item.image.startsWith('http') || item.image.startsWith('/') || item.image.startsWith('img/')))
+                ? item.image
+                : (item.image ? `/uploads/${item.image}` : 'img/donuts.jpg');
+
             card.innerHTML = `
                 <div class="item-image">
-                    <img src="${item.image}" alt="${item.name}" onerror="this.src='https://via.placeholder.com/400x300?text=Cake'">
+                    <img src="${imgSrc}" alt="${item.name}" onerror="this.src='img/donuts.jpg'">
                     ${item.isSpecial ? '<div class="item-badge">Special</div>' : ''}
                 </div>
                 <div class="item-content">
                     <h3>${item.name}</h3>
                     <p>${item.description}</p>
                     <div class="item-rating-row" data-id="${item._id}" style="display:flex;align-items:center;gap:6px;margin:8px 0 10px;cursor:pointer;" title="Click to view reviews or rate">
-                        <div class="stars" style="color:#ffb703;font-size:13px;">
+                        <div class="stars" style="color:${hasRatings ? '#ffb703' : '#d1d5db'};font-size:13px;">
                             ${starsHtml}
                         </div>
-                        <span class="rating-val" style="font-weight:700;color:#2c3e50;font-size:13px;">${ratingScore}</span>
-                        <span class="review-count-val" style="color:#888;font-size:12px;">(${reviewCount})</span>
+                        <span class="rating-val" style="font-weight:${hasRatings ? '700' : '500'};color:${hasRatings ? '#2c3e50' : '#888'};font-size:${hasRatings ? '13px' : '12px'};">${ratingScore}</span>
+                        <span class="review-count-val" style="color:#888;font-size:12px;">${hasRatings ? `(${reviewCount})` : ''}</span>
                         <span style="margin-left:auto;font-size:12px;color:#ff8c42;font-weight:600;display:flex;align-items:center;gap:4px;">
                             <i class="far fa-comment-dots"></i> Reviews
                         </span>
                     </div>
-                    ${stockBadge}
-                    ${variantSelectHtml}
-                    <div class="item-footer" style="margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div class="item-option-slot">
+                        ${variantSelectHtml || stockBadge}
+                    </div>
+                    <div class="item-footer">
                         ${priceHtml}
                         <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
                             ${qtyHtml}
@@ -315,7 +331,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 window.cartSystem.addItem({
                     id:       item._id,
                     name:     item.name + label,
-                    image:    item.image,
+                    image:    imgSrc,
                     price:    `Rs ${price}`,
                     quantity: qty,
                     variant:  variant,
@@ -470,7 +486,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ─────────────────────────────────────────────────────────────────────
 
     function getStarIcons(rating) {
-        const r = Math.round((rating || 4.5) * 2) / 2;
+        const r = Math.round((Number(rating) || 0) * 2) / 2;
         let html = '';
         for (let i = 1; i <= 5; i++) {
             if (r >= i) {
@@ -512,19 +528,23 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (e.target === overlay) closeModal();
         };
 
-        const ratingVal = (item.rating || 4.5).toFixed(1);
         const reviewCount = item.numReviews || 0;
+        const hasRatings  = reviewCount > 0;
+        const ratingVal   = hasRatings ? Number(item.rating).toFixed(1) : '—';
+        const resolvedImg = (item.image && (item.image.startsWith('http') || item.image.startsWith('/') || item.image.startsWith('img/')))
+            ? item.image
+            : (item.image ? `/uploads/${item.image}` : 'img/donuts.jpg');
 
         modalBody.innerHTML = `
             <!-- Product Summary Header -->
             <div class="review-product-summary">
-                <img src="${item.image}" alt="${item.name}" class="review-product-img" onerror="this.src='https://via.placeholder.com/400x300?text=Cake'">
+                <img src="${resolvedImg}" alt="${item.name}" class="review-product-img" onerror="this.src='img/donuts.jpg'">
                 <div class="review-product-info">
                     <h4>${item.name}</h4>
                     <div class="review-rating-score">
-                        <span class="score-num" id="modal-score-num">${ratingVal}</span>
-                        <div class="stars" id="modal-score-stars">${getStarIcons(item.rating || 4.5)}</div>
-                        <span style="color:#888; font-size:12px;" id="modal-score-count">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>
+                        <span class="score-num" id="modal-score-num" style="${hasRatings ? '' : 'color:#888;'}">${ratingVal}</span>
+                        <div class="stars" id="modal-score-stars" style="color:${hasRatings ? '#ffb703' : '#d1d5db'};">${getStarIcons(hasRatings ? item.rating : 0)}</div>
+                        <span style="color:#888; font-size:12px;" id="modal-score-count">${hasRatings ? `(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})` : '(No ratings yet)'}</span>
                     </div>
                 </div>
             </div>
@@ -680,15 +700,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                             const starsEl = menuCard.querySelector('.item-rating-row .stars');
                             const valEl = menuCard.querySelector('.rating-val');
                             const countEl = menuCard.querySelector('.review-count-val');
-                            if (starsEl) starsEl.innerHTML = getStarIcons(data.newRating);
-                            if (valEl) valEl.textContent = Number(data.newRating).toFixed(1);
+                            if (starsEl) {
+                                starsEl.style.color = '#ffb703';
+                                starsEl.innerHTML = getStarIcons(data.newRating);
+                            }
+                            if (valEl) {
+                                valEl.style.fontWeight = '700';
+                                valEl.style.color = '#2c3e50';
+                                valEl.style.fontSize = '13px';
+                                valEl.textContent = Number(data.newRating).toFixed(1);
+                            }
                             if (countEl) countEl.textContent = `(${data.numReviews})`;
                         }
 
                         // Update modal summary
-                        document.getElementById('modal-score-num').textContent = Number(data.newRating).toFixed(1);
-                        document.getElementById('modal-score-stars').innerHTML = getStarIcons(data.newRating);
-                        document.getElementById('modal-score-count').textContent = `(${data.numReviews} reviews)`;
+                        const scoreNumEl = document.getElementById('modal-score-num');
+                        const scoreStarsEl = document.getElementById('modal-score-stars');
+                        if (scoreNumEl) {
+                            scoreNumEl.style.color = '#ff8c42';
+                            scoreNumEl.textContent = Number(data.newRating).toFixed(1);
+                        }
+                        if (scoreStarsEl) {
+                            scoreStarsEl.style.color = '#ffb703';
+                            scoreStarsEl.innerHTML = getStarIcons(data.newRating);
+                        }
+                        document.getElementById('modal-score-count').textContent = `(${data.numReviews} ${data.numReviews === 1 ? 'review' : 'reviews'})`;
 
                         // Refresh reviews list
                         loadReviewsList(item._id);

@@ -13,8 +13,7 @@ const toast = document.getElementById('toast');
 const API_BASE_URL = '/api';
 const AUTH_ENDPOINTS = {
     LOGIN: `${API_BASE_URL}/auth/login`,
-    REGISTER: `${API_BASE_URL}/auth/register`,
-    FORGOT_PASSWORD: `${API_BASE_URL}/auth/forgot-password`
+    REGISTER: `${API_BASE_URL}/auth/register`
 };
 
 // Storage keys
@@ -26,12 +25,14 @@ const STORAGE_KEYS = {
 };
 
 // Toggle password visibility
-togglePassword.addEventListener('click', function () {
-    const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-    passwordInput.setAttribute('type', type);
-    this.classList.toggle('fa-eye');
-    this.classList.toggle('fa-eye-slash');
-});
+if (togglePassword) {
+    togglePassword.addEventListener('click', function () {
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+        this.classList.toggle('fa-eye');
+        this.classList.toggle('fa-eye-slash');
+    });
+}
 
 // Form validation
 function validateForm() {
@@ -39,18 +40,15 @@ function validateForm() {
     const password = passwordInput.value.trim();
     let isValid = true;
 
-    // Reset borders
     emailInput.style.borderColor = '#e0e0e0';
     passwordInput.style.borderColor = '#e0e0e0';
 
-    // Email validation
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         emailInput.style.borderColor = '#ff4757';
         isValid = false;
         showToast('Please enter a valid email address', 'error');
     }
 
-    // Password validation
     if (!password || password.length < 6) {
         passwordInput.style.borderColor = '#ff4757';
         isValid = false;
@@ -85,7 +83,6 @@ function showLoginSuccess(user) {
 
     loginModal.style.display = 'flex';
 
-    // Auto-redirect after 3 seconds
     setTimeout(() => {
         redirectAfterLogin();
     }, 3000);
@@ -93,16 +90,12 @@ function showLoginSuccess(user) {
 
 // Handle redirection after login
 function redirectAfterLogin() {
-    // Check if there's a redirect URL stored (from protected pages)
     const redirectUrl = localStorage.getItem(STORAGE_KEYS.REDIRECT_URL);
 
     if (redirectUrl) {
-        // Clear the redirect URL
         localStorage.removeItem(STORAGE_KEYS.REDIRECT_URL);
-        // Redirect to the intended page
         window.location.href = redirectUrl;
     } else {
-        // Default redirect to homepage
         window.location.href = 'index.html';
     }
 }
@@ -110,6 +103,7 @@ function redirectAfterLogin() {
 // Save user session
 function saveUserSession(userData, rememberMe = false) {
     localStorage.removeItem('cloudbakes_cart');
+    localStorage.removeItem('cloudbake_viewed_products');
     localStorage.setItem('cloudbakes_cart_user', userData._id || '');
     localStorage.setItem(STORAGE_KEYS.TOKEN, userData.token);
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify({
@@ -122,7 +116,7 @@ function saveUserSession(userData, rememberMe = false) {
         address: userData.address || '',
         city: userData.city || 'Kathmandu',
         postalCode: userData.postalCode || '44600',
-        tier: userData.tier || 'bronze'
+        tier: userData.tier || 'Bronze'
     }));
 
     if (rememberMe) {
@@ -131,7 +125,6 @@ function saveUserSession(userData, rememberMe = false) {
         localStorage.removeItem(STORAGE_KEYS.REMEMBERED_EMAIL);
     }
 
-    // Update navbar if Auth class exists
     if (window.Auth && typeof Auth.updateNavbar === 'function') {
         Auth.updateNavbar();
     }
@@ -141,7 +134,6 @@ function saveUserSession(userData, rememberMe = false) {
 loginForm.addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    // Validate form
     if (!validateForm()) {
         return;
     }
@@ -150,12 +142,10 @@ loginForm.addEventListener('submit', async function (e) {
     const password = passwordInput.value.trim();
     const rememberMe = document.getElementById('remember').checked;
 
-    // Show loading state
     loginBtn.disabled = true;
     btnSpinner.style.display = 'block';
 
     try {
-        // Call backend login API
         const response = await fetch(AUTH_ENDPOINTS.LOGIN, {
             method: 'POST',
             headers: {
@@ -171,42 +161,30 @@ loginForm.addEventListener('submit', async function (e) {
 
         const data = await response.json();
 
-        // Handle response
         if (response.ok) {
             if (data.token) {
-                // Save user session
                 saveUserSession(data, rememberMe);
-
-                // Show success
                 showToast('Login successful! Redirecting...');
                 showLoginSuccess(data);
-
             } else {
-                // No token in response
                 showToast('Login failed: Invalid server response', 'error');
             }
         } else if (response.status === 404) {
-            // User not found - Redirect to register
             showToast('User not found. Redirecting to registration...', 'warning');
             setTimeout(() => {
                 window.location.href = 'register.html';
             }, 2000);
         } else {
-            // API returned error
             showToast(data.message || `Login failed (${response.status})`, 'error');
         }
-
     } catch (error) {
-        // Network or server error
         console.error('Login error:', error);
-
         if (error.name === 'TypeError' && error.message.includes('fetch')) {
             showToast('Cannot connect to server. Please check your connection.', 'error');
         } else {
             showToast('An unexpected error occurred. Please try again.', 'error');
         }
     } finally {
-        // Reset loading state
         loginBtn.disabled = false;
         btnSpinner.style.display = 'none';
     }
@@ -217,79 +195,17 @@ goHomeBtn.addEventListener('click', function () {
     redirectAfterLogin();
 });
 
-// Social login buttons (placeholders for now)
-document.querySelector('.social-btn.google').addEventListener('click', function () {
-    showToast('Google authentication will be available soon!', 'warning');
-});
-
-document.querySelector('.social-btn.facebook').addEventListener('click', function () {
-    showToast('Facebook authentication will be available soon!', 'warning');
-});
-
-// Forgot password handler
-document.querySelector('.forgot-password').addEventListener('click', async function (e) {
-    e.preventDefault();
-
-    const email = prompt('Enter your email to reset password:');
-    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        try {
-            const response = await fetch(AUTH_ENDPOINTS.FORGOT_PASSWORD, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email })
-            });
-
-            if (response.ok) {
-                showToast('Password reset link sent to your email! Check your inbox.');
-            } else {
-                showToast('Failed to send reset link. Please try again.', 'error');
-            }
-        } catch (error) {
-            showToast('Cannot connect to server. Please try again later.', 'error');
-        }
-    } else if (email) {
-        showToast('Please enter a valid email address', 'error');
-    }
-});
-
-// Page load initialization REMEMBERED EMAIL, ANIMATIONS, TOKEN VALIDATION
+// Page load initialization
 window.addEventListener('load', function () {
-    // Auto-fill remembered email
     const rememberedEmail = localStorage.getItem(STORAGE_KEYS.REMEMBERED_EMAIL);
     if (rememberedEmail) {
         emailInput.value = rememberedEmail;
         document.getElementById('remember').checked = true;
     }
 
-    // Animate features
     const features = document.querySelectorAll('.feature');
     features.forEach((feature, index) => {
         feature.style.animationDelay = `${index * 0.1}s`;
         feature.classList.add('animate-in');
     });
-
-    // Check if user is already logged in
-    const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
-    if (token) {
-        // Optional: Validate token with backend
-        // autoValidateToken(token);
-    }
 });
-
-// Optional: Token validation function
-async function autoValidateToken(token) {
-    try {
-        const response = await fetch(`${API_BASE_URL}/auth/validate`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        if (!response.ok) {
-            // Token invalid, clear storage
-            localStorage.removeItem(STORAGE_KEYS.TOKEN);
-            localStorage.removeItem(STORAGE_KEYS.USER);
-        }
-    } catch (error) {
-        console.warn('Token validation failed:', error);
-    }
-}
-

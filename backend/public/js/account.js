@@ -24,12 +24,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // Password change form
     const passwordForm = document.getElementById('password-form');
     if (passwordForm) {
-        passwordForm.addEventListener('submit', function(e) {
+        passwordForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             
             const currentPassword = document.getElementById('current-password').value;
             const newPassword = document.getElementById('new-password').value;
             const confirmPassword = document.getElementById('confirm-password').value;
+            const token = localStorage.getItem('cloudbakes_token');
             
             if (newPassword !== confirmPassword) {
                 showToast('Passwords do not match!', 'error');
@@ -40,9 +41,27 @@ document.addEventListener('DOMContentLoaded', function() {
                 showToast('Password must be at least 6 characters!', 'error');
                 return;
             }
-            
-            passwordForm.reset();
-            showToast('Password updated successfully!');
+
+            try {
+                const res = await fetch('/api/auth/password', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.message || 'Could not update password', 'error');
+                    return;
+                }
+                passwordForm.reset();
+                showToast('Password updated successfully!');
+            } catch (err) {
+                console.error('Password update error:', err);
+                showToast('Network error updating password', 'error');
+            }
         });
     }
 
@@ -170,10 +189,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const token = localStorage.getItem('cloudbakes_token');
             
             if (!token || !userData.email) {
+                localStorage.setItem('redirectAfterLogin', window.location.pathname + window.location.search);
                 showToast('Please login to view account', 'error');
                 setTimeout(() => {
-                    window.location.href = 'login.html?redirect=account';
-                }, 1500);
+                    window.location.href = 'login.html';
+                }, 1200);
                 return;
             }
             
@@ -191,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('userPhone').value = userData.phone;
             }
             if (document.getElementById('userAddress') && userData.address) {
-                document.getElementById('userAddress').value = `${userData.address}${userData.city ? '\n' + userData.city : ''}`;
+                document.getElementById('userAddress').value = userData.address;
             }
 
             const response = await fetch(`/api/auth/profile`, {
@@ -218,8 +238,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     document.getElementById('userPhone').value = accountData.phone;
                 }
                 if (document.getElementById('userAddress') && accountData.address) {
-                    const addrFull = [accountData.address, accountData.city, accountData.postalCode].filter(Boolean).join(', ');
-                    document.getElementById('userAddress').value = addrFull;
+                    document.getElementById('userAddress').value = accountData.address;
                 }
 
                 // Keep localStorage in sync
@@ -236,6 +255,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     initializeAccountData();
     loadUserOrders();
+
+    // Open requested tab via query param (e.g. account.html?tab=orders)
+    const initialTab = new URLSearchParams(window.location.search).get('tab');
+    if (initialTab) {
+        const targetBtn = document.querySelector(`.tab-btn[data-tab="${initialTab}"]`);
+        if (targetBtn) targetBtn.click();
+    }
 });
 
 // ── LOAD USER ORDERS WITH FULL EXPANDABLE DETAILS & CANCELLATION ──

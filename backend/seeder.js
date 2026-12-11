@@ -13,7 +13,8 @@ const products = [
         price: 1499, // NPR
         category: "cake",
         image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 5.0,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -22,7 +23,8 @@ const products = [
         price: 1200, // NPR
         category: "cake",
         image: "https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.8,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -31,7 +33,8 @@ const products = [
         price: 1599, // NPR
         category: "cake",
         image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.9,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
 
@@ -41,7 +44,8 @@ const products = [
         price: 100, // NPR
         category: "pastry",
         image: "img/croissant.jpg",
-        rating: 4.7,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -50,7 +54,8 @@ const products = [
         price: 180, // NPR
         category: "pastry",
         image: "img/muffins.jpg",
-        rating: 4.8,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -59,7 +64,8 @@ const products = [
         price: 200, // NPR
         category: "pastry",
         image: "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.6,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
 
@@ -69,7 +75,8 @@ const products = [
         price: 150, // NPR
         category: "donuts",
         image: "img/donuts.jpg",
-        rating: 4.5,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -78,7 +85,8 @@ const products = [
         price: 220, // NPR
         category: "donuts",
         image: "https://images.unsplash.com/photo-1551106652-a5bcf4b29ab6?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.9,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -87,7 +95,8 @@ const products = [
         price: 180, // NPR
         category: "donuts",
         image: "https://images.unsplash.com/photo-1626094309830-abbb0c99da4a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.7,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
 
@@ -97,7 +106,8 @@ const products = [
         price: 599, // NPR
         category: "breads",
         image: "https://images.unsplash.com/photo-1549931319-a545dcf3bc73?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.8,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -106,7 +116,8 @@ const products = [
         price: 799, // NPR
         category: "breads",
         image: "https://images.unsplash.com/photo-1509440159596-0249088772ff?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.9,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
 
@@ -116,7 +127,8 @@ const products = [
         price: 499, // NPR
         category: "seasonal",
         image: "img/o-kulfi.jpg",
-        rating: 5.0,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     },
     {
@@ -125,7 +137,8 @@ const products = [
         price: 200, // NPR
         category: "seasonal",
         image: "https://images.unsplash.com/photo-1483695028939-5bb13f8648b0?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
-        rating: 4.7,
+        rating: 0,
+        numReviews: 0,
         isAvailable: true
     }
 ];

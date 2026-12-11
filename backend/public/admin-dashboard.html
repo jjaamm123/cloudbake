@@ -210,6 +210,12 @@
             border-color: var(--primary);
             box-shadow: 0 0 0 3px rgba(255,140,66,0.12);
         }
+        input[type="checkbox"], input[type="radio"] {
+            width: auto;
+            margin: 0;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
         textarea { resize: vertical; min-height: 80px; }
 
         /* ── Buttons ─────────────────────────────────────────────── */
@@ -331,6 +337,51 @@
         .main-content::-webkit-scrollbar { width: 5px; }
         .main-content::-webkit-scrollbar-track { background: transparent; }
         .main-content::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+
+        /* ── Responsive Layout ───────────────────────────────────── */
+        @media (max-width: 900px) {
+            body {
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+                overflow: auto;
+            }
+            .sidebar {
+                width: 100%;
+                min-width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                align-items: center;
+                padding: 8px 12px;
+                gap: 4px;
+            }
+            .sidebar-logo {
+                padding: 8px 12px;
+                margin-bottom: 0;
+                border-bottom: none;
+                margin-right: auto;
+            }
+            .sidebar-section-label { display: none; }
+            .sidebar button {
+                width: auto;
+                padding: 8px 12px;
+                border-left: none;
+                border-bottom: 2px solid transparent;
+                border-radius: var(--radius-sm);
+            }
+            .sidebar button.active {
+                border-left-color: transparent;
+                border-bottom-color: var(--primary);
+            }
+            .main-content {
+                padding: 20px 16px;
+                overflow-y: visible;
+            }
+            .grid-2,
+            #business-overview {
+                grid-template-columns: 1fr !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -340,28 +391,28 @@
             <span>CloudBake</span>
         </div>
         <div class="sidebar-section-label">Operations</div>
-        <button class="tab-btn active" onclick="openTab('dashboard')">
+        <button class="tab-btn active" onclick="openTab('dashboard', this)">
             <i class="fas fa-tachometer-alt"></i>Live Orders
         </button>
-        <button class="tab-btn" onclick="openTab('menu')">
+        <button class="tab-btn" onclick="openTab('menu', this)">
             <i class="fas fa-box-open"></i>Menu &amp; Stock
         </button>
-        <button class="tab-btn" onclick="openTab('promos')">
+        <button class="tab-btn" onclick="openTab('promos', this)">
             <i class="fas fa-percent"></i>Promotions
         </button>
         <div class="sidebar-section-label">Customers</div>
-        <button class="tab-btn" onclick="openTab('users')">
+        <button class="tab-btn" onclick="openTab('users', this)">
             <i class="fas fa-users"></i>Users
         </button>
-        <button class="tab-btn" onclick="openTab('wholesale')">
-            <i class="fas fa-handshake"></i>Wholesale
-            <span id="wholesaleCount" class="badge" style="margin-left:auto;background:rgba(255,140,66,0.2);color:#ff8c42;font-size:11px;display:none;">0</span>
-        </button>
-        <button class="tab-btn" onclick="openTab('messages')">
+        <button class="tab-btn" onclick="openTab('messages', this)">
             <i class="fas fa-envelope"></i>Enquiries
         </button>
-        <button class="tab-btn" onclick="openTab('customOrders')">
+        <button class="tab-btn" onclick="openTab('customOrders', this)">
             <i class="fas fa-magic"></i>Custom Requests
+        </button>
+        <div class="sidebar-section-label">Storefront</div>
+        <button class="tab-btn" onclick="window.location.href='index.html'">
+            <i class="fas fa-store"></i>View Store
         </button>
     </div>
 
@@ -492,19 +543,6 @@
             </div>
         </div>
 
-        <div id="wholesale" class="tab-content">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <h2 style="margin:0;">Wholesale Applications</h2>
-                <button class="btn btn-small btn-info" onclick="loadWholesaleApps()" style="font-size:13px;">
-                    🔄 Refresh
-                </button>
-            </div>
-            <p style="margin:0 0 20px;color:#666;font-size:14px;">
-                Review and approve businesses applying for wholesale pricing access.
-            </p>
-            <div id="wholesaleList" class="grid-2"><p style="color:#888;">Loading applications...</p></div>
-        </div>
-
         <div id="messages" class="tab-content">
             <h2>Customer Enquiries</h2>
             <div id="messageList" class="grid-2"><p>Loading messages...</p></div>
@@ -535,11 +573,41 @@
             setTimeout(() => div.remove(), 3000);
         }
 
-        function openTab(tabName) {
+        async function fetchJSON(url) {
+            const res = await fetch(url);
+            const text = await res.text();
+            let parsed;
+            try {
+                parsed = JSON.parse(text);
+            } catch {
+                throw new Error(`HTTP ${res.status}: ${text.slice(0, 120) || res.statusText}`);
+            }
+            if (!res.ok) {
+                throw new Error(parsed.message || `HTTP ${res.status}`);
+            }
+            return parsed;
+        }
+
+        function renderLoadError(containerId, label, err) {
+            const el = document.getElementById(containerId);
+            if (!el) return;
+            const hint = window.location.protocol === 'file:'
+                ? 'Open http://localhost:5000/admin instead of opening the HTML file directly.'
+                : 'Ensure the backend server is running and open http://localhost:5000/admin.';
+            el.innerHTML = `<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b0283a;padding:12px 14px;border-radius:8px;font-size:13px;">
+                <strong>Failed to load ${label}:</strong> ${err.message}<br>
+                <small style="color:#7f1d1d;">${hint}</small>
+            </div>`;
+        }
+
+        function openTab(tabName, btnEl) {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(tabName).classList.add('active');
-            event.currentTarget.classList.add('active');
+            const targetBtn = btnEl || document.querySelector(`.tab-btn[onclick*="'${tabName}'"]`);
+            if (targetBtn) {
+                targetBtn.classList.add('active');
+            }
         }
 
         // ─── MENU ───────────────────────────────────────────
@@ -581,7 +649,10 @@
                     alert('Item saved successfully!');
                     e.target.reset();
                     document.getElementById('editItemId').value = '';
+                    document.getElementById('pieceFields').style.display = 'none';
+                    document.getElementById('wholeFields').style.display = 'none';
                     loadMenu();
+                    loadAnalytics();
                 } else {
                     alert(data.message || 'Failed to save item');
                 }
@@ -593,10 +664,13 @@
 
         async function loadMenu() {
             try {
-                const res = await fetch(PUBLIC_API_URL);
-                const items = await res.json();
+                const items = await fetchJSON(PUBLIC_API_URL);
                 const div = document.getElementById('menuList');
                 div.innerHTML = '';
+                if (!Array.isArray(items) || items.length === 0) {
+                    div.innerHTML = '<p>No menu items found.</p>';
+                    return;
+                }
                 items.forEach(item => {
                     div.innerHTML += `<div id="menu-item-${item._id}" style="border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -644,7 +718,10 @@
                         </div>
                     </div>`;
                 });
-            } catch (e) { console.error('Error loading menu:', e); }
+            } catch (e) {
+                console.error('Error loading menu:', e);
+                renderLoadError('menuList', 'menu items', e);
+            }
         }
 
         function toggleEditItem(id) {
@@ -693,10 +770,9 @@
         }
 
         // ─── ORDERS ─────────────────────────────────────────
-                async function loadOrders() {
+        async function loadOrders() {
             try {
-                const res = await fetch(`${API_URL}/orders`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/orders`);
                 const div = document.getElementById('ordersList');
                 div.innerHTML = '';
                 if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No orders yet.</p>'; return; }
@@ -760,6 +836,8 @@
                                 <div style="background:#f8f9fa;border:1px solid #e8ecef;border-radius:8px;padding:12px;font-size:12.5px;color:#444;">
                                     <strong style="display:block;margin-bottom:6px;color:#2c3e50;"><i class="fas fa-credit-card" style="color:#ff8c42;"></i> Payment Details:</strong>
                                     <strong>Method:</strong> ${order.paymentMethod || 'COD'}<br>
+                                    <strong>Status:</strong> ${order.isPaid ? '<span style="color:#1a7a4a;font-weight:600;">Paid</span>' : 'Unpaid'}<br>
+                                    ${order.khaltiTransactionId ? `<strong>Khalti Txn:</strong> ${order.khaltiTransactionId}<br>` : ''}
                                     <strong>Promo:</strong> ${order.promoCode ? `${order.promoCode} (${order.discount}% off)` : 'None'}<br>
                                     <strong>Total:</strong> NPR ${Number(order.totalPrice).toFixed(0)}
                                 </div>
@@ -781,7 +859,10 @@
                         </div>
                     </div>`;
                 });
-            } catch (e) { console.error('Error loading orders:', e); }
+            } catch (e) {
+                console.error('Error loading orders:', e);
+                renderLoadError('ordersList', 'orders', e);
+            }
         }
 
         window.toggleAdminOrderDetails = function(orderId) {
@@ -825,8 +906,7 @@
 
         async function loadPromos() {
             try {
-                const res = await fetch(`${API_URL}/promos`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/promos`);
                 const div = document.getElementById('promoList');
                 const select = document.getElementById('blastPromoSelect');
                 div.innerHTML = '';
@@ -848,7 +928,12 @@
                         select.innerHTML += `<option value="${p._id}">${p.code} (${p.discountPercentage}% off)</option>`;
                     }
                 });
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error('Error loading promos:', e);
+                renderLoadError('promoList', 'promotions', e);
+                const sel = document.getElementById('blastPromoSelect');
+                if (sel) sel.innerHTML = '<option value="">Failed to load promos</option>';
+            }
         }
 
         async function togglePromo(id) {
@@ -878,8 +963,7 @@
         // ─── USERS ──────────────────────────────────────────
         async function loadUsers() {
             try {
-                const res = await fetch(`${API_URL}/users`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/users`);
                 const tbody = document.getElementById('usersTableBody');
                 tbody.innerHTML = '';
                 if (!data.data || data.data.length === 0) { tbody.innerHTML = '<tr><td colspan="6">No users found.</td></tr>'; return; }
@@ -889,149 +973,23 @@
                     const joined = new Date(u.createdAt).toLocaleDateString();
                     tbody.innerHTML += `<tr>
                         <td>${u.name}</td><td>${u.email}</td>
-                        <td>${u.role || u.type || 'customer'}</td>
+                        <td>${u.role || 'customer'}</td>
                         <td><strong>${u.points || 0}</strong></td>
                         <td><span class="badge ${tier}">${u.tier || 'Bronze'}</span></td>
                         <td>${joined}</td>
                     </tr>`;
                 });
-            } catch (e) { console.error(e); }
-        }
-
-        // ─── WHOLESALE ──────────────────────────────────────
-        async function loadWholesaleApps() {
-            const div   = document.getElementById('wholesaleList');
-            const badge = document.getElementById('wholesaleCount');
-            div.innerHTML = '<p style="color:#888;">Loading applications...</p>';
-
-            try {
-                const res  = await fetch(`${API_URL}/wholesale`);
-                const data = await res.json();
-                div.innerHTML = '';
-
-                if (!data.data || data.data.length === 0) {
-                    div.innerHTML = `
-                        <div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:#888;">
-                            <div style="font-size:48px;margin-bottom:12px;">🏪</div>
-                            <strong style="font-size:16px;display:block;margin-bottom:6px;">No Pending Applications</strong>
-                            <p style="margin:0;font-size:14px;">No pending wholesale applications at this time.</p>
-                        </div>`;
-                    badge.textContent = '0';
-                    badge.style.display = 'none';
-                    return;
-                }
-
-                badge.textContent = data.data.length;
-                badge.style.display = 'inline-block';
-
-                data.data.forEach(app => {
-                    // Safely resolve all fields
-                    const bizName     = app.businessName  || '(No business name)';
-                    const bizType     = app.businessType  || 'Not specified';
-                    const contactName = app.name          || 'N/A';
-                    const bizEmail    = app.email         || 'N/A';
-                    const bizPhone    = app.businessPhone || 'N/A';
-                    const volume      = app.monthlyVolume || 'Not specified';
-                    const taxId       = app.taxId         || 'N/A';
-                    const subs        = app.subscription  || 'Standard';
-                    const reqs        = app.requirements  || 'None specified.';
-                    const joined      = app.createdAt
-                        ? new Date(app.createdAt).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' })
-                        : 'Unknown';
-
-                    div.innerHTML += `
-                        <div class="card" id="wholesale-card-${app._id}" style="border-top:4px solid var(--primary);">
-
-                            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
-                                <div>
-                                    <h3 style="margin:0 0 4px;font-size:17px;color:var(--dark);">${bizName}</h3>
-                                    <span class="badge special" style="font-size:11px;">${subs}</span>
-                                </div>
-                                <small style="color:#aaa;white-space:nowrap;margin-left:10px;">Applied: ${joined}</small>
-                            </div>
-
-                            <div style="margin-bottom:12px;">
-                                <span style="background:#f0f0f0;border-radius:20px;padding:3px 10px;font-size:12px;color:#555;font-weight:600;">
-                                    🏢 ${bizType}
-                                </span>
-                            </div>
-
-                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px;">
-                                <div>
-                                    <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Contact Name</div>
-                                    <strong>${contactName}</strong>
-                                </div>
-                                <div>
-                                    <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Business Email</div>
-                                    <a href="mailto:${bizEmail}" style="color:#3498db;text-decoration:none;">${bizEmail}</a>
-                                </div>
-                                <div>
-                                    <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Business Phone</div>
-                                    <a href="tel:${bizPhone}" style="color:#555;text-decoration:none;">📞 ${bizPhone}</a>
-                                </div>
-                                <div>
-                                    <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Est. Monthly Volume</div>
-                                    <strong>${volume}</strong>
-                                </div>
-                                <div>
-                                    <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Tax / VAT ID</div>
-                                    <span>${taxId}</span>
-                                </div>
-                            </div>
-
-                            <div style="background:#fffbf0;border-left:3px solid var(--primary);padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#555;margin-bottom:14px;">
-                                <div style="color:#aaa;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Special Requirements</div>
-                                <p style="margin:0;line-height:1.5;">${reqs}</p>
-                            </div>
-
-                            <button
-                                class="btn btn-success"
-                                onclick="approveWholesale('${app._id}', '${contactName.replace(/'/g,"\\'")}', '${bizName.replace(/'/g,"\\'")}')">
-                                ✅ Approve Application
-                            </button>
-                        </div>`;
-                });
-
             } catch (e) {
-                console.error('Error loading wholesale apps:', e);
-                div.innerHTML = '<p style="color:#e74c3c;">Failed to load applications. Is the server running?</p>';
-            }
-        }
-
-        async function approveWholesale(id, contactName, bizName) {
-            const displayName = bizName || 'this wholesale account';
-            if (!confirm(`Are you sure you want to approve this wholesale account?\n\nBusiness: ${displayName}\nContact: ${contactName}\n\nThis will grant them wholesale pricing access.`)) return;
-
-            try {
-                const res  = await fetch(`${API_URL}/wholesale/${id}/approve`, { method: 'PUT' });
-                const data = await res.json();
-
-                if (res.ok) {
-                    showToast(`Wholesale account approved for ${bizName || contactName}!`, 'success');
-                    // Remove the card immediately for instant feedback, then refresh
-                    const card = document.getElementById(`wholesale-card-${id}`);
-                    if (card) {
-                        card.style.transition = 'opacity 0.3s, transform 0.3s';
-                        card.style.opacity = '0';
-                        card.style.transform = 'scale(0.95)';
-                        setTimeout(() => loadWholesaleApps(), 350);
-                    } else {
-                        loadWholesaleApps();
-                    }
-                } else {
-                    showToast(data.message || 'Approval failed — please try again.', 'error');
-                }
-            } catch (e) {
-                console.error('Approval error:', e);
-                showToast('Network error — could not reach server.', 'error');
+                console.error('Error loading users:', e);
+                const tbody = document.getElementById('usersTableBody');
+                if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="color:#b0283a;">Failed to load users: ${e.message}</td></tr>`;
             }
         }
 
         // ─── MESSAGES ───────────────────────────────────────
         async function loadMessages() {
             try {
-                const res = await fetch(`${API_URL}/messages`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/messages`);
                 const div = document.getElementById('messageList');
                 div.innerHTML = '';
                 if (!data.data || data.data.length === 0) { div.innerHTML = '<p>No new messages.</p>'; return; }
@@ -1080,6 +1038,7 @@
                             <div>
                                 <strong style="font-size:15px;">${msg.name}</strong>
                                 <a href="mailto:${msg.email}" style="color:#3498db;font-size:13px;margin-left:6px;">${msg.email}</a>
+                                ${msg.phone ? `<span style="color:#666;font-size:13px;margin-left:8px;">· 📞 ${msg.phone}</span>` : ''}
                             </div>
                             <small style="color:#aaa;">${date}</small>
                         </div>
@@ -1090,7 +1049,10 @@
                         ${replySection}
                     </div>`;
                 });
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error('Error loading messages:', e);
+                renderLoadError('messageList', 'enquiries', e);
+            }
         }
 
         async function replyToMessage(id, isEdit) {
@@ -1168,8 +1130,7 @@
         // ─── CUSTOM ORDERS ──────────────────────────────────
         async function loadCustomOrders() {
             try {
-                const res = await fetch(`${API_URL}/custom-orders`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/custom-orders`);
                 const div = document.getElementById('customOrdersList');
                 div.innerHTML = '';
                 if (!data.data || data.data.length === 0) {
@@ -1190,7 +1151,9 @@
                         'Cancelled': '#e74c3c'
                     };
                     const statusColor = statusColors[order.status] || '#95a5a6';
-                    const isSpecial = order.orderMode === 'special';
+                    const occasionBadge = order.occasion
+                        ? `<span class="badge special" style="margin-left:6px;font-size:11px;">${order.occasion}</span>`
+                        : (order.orderMode === 'special' ? '<span class="badge special" style="margin-left:6px;font-size:11px;">Special Occasion</span>' : '');
 
                     // Reference image section
                     let imageSection = '';
@@ -1210,28 +1173,23 @@
                             </div>`;
                     }
 
-                    // Build detail rows depending on mode
-                    let detailRows = `
+                    // Unified detail rows (supports both unified and legacy regular/special orders)
+                    const allDecorations = [order.extras, order.eventDecorations].filter(Boolean).join(', ');
+                    const detailRows = `
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:#555;margin:10px 0;">
                             <div><strong>Flavor / Base:</strong> ${order.flavor || 'N/A'}</div>
-                            <div><strong>Icing:</strong> ${order.icing || 'N/A'}</div>`;
-
-                    if (isSpecial) {
-                        detailRows += `
-                            <div><strong>Occasion:</strong> ${order.occasion || 'N/A'}</div>
-                            <div><strong>Tiers:</strong> ${order.tiers || '1'}</div>
+                            <div><strong>Icing:</strong> ${order.icing || 'N/A'}</div>
+                            ${order.size ? `<div><strong>Size:</strong> ${order.size}</div>` : ''}
+                            ${order.layers ? `<div><strong>Layers:</strong> ${order.layers}</div>` : ''}
+                            ${order.tiers ? `<div><strong>Tiers:</strong> ${order.tiers}</div>` : ''}
+                            ${order.occasion ? `<div><strong>Occasion:</strong> ${order.occasion}</div>` : ''}
                             ${order.eventDate ? `<div><strong>Event Date:</strong> ${order.eventDate}</div>` : ''}
                             ${order.guestCount ? `<div><strong>Guests:</strong> ${order.guestCount}</div>` : ''}
                             ${order.colorTheme ? `<div><strong>Color Theme:</strong> ${order.colorTheme}</div>` : ''}
-                            ${order.eventDecorations ? `<div style="grid-column:1/-1;"><strong>Decorations:</strong> ${order.eventDecorations}</div>` : ''}`;
-                    } else {
-                        detailRows += `
-                            <div><strong>Size:</strong> ${order.size || 'N/A'}</div>
-                            <div><strong>Layers:</strong> ${order.layers || 'N/A'}</div>
+                            ${order.venueType ? `<div><strong>Venue:</strong> ${order.venueType}</div>` : ''}
                             ${order.fillings ? `<div style="grid-column:1/-1;"><strong>Fillings:</strong> ${order.fillings}</div>` : ''}
-                            ${order.extras   ? `<div style="grid-column:1/-1;"><strong>Extras:</strong> ${order.extras}</div>` : ''}`;
-                    }
-                    detailRows += '</div>';
+                            ${allDecorations ? `<div style="grid-column:1/-1;"><strong>Decorations &amp; Extras:</strong> ${allDecorations}</div>` : ''}
+                        </div>`;
 
                     // Special request note
                     const reqNote = order.specialRequest
@@ -1252,7 +1210,7 @@
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                                 <div>
                                     <strong style="font-size:15px;">${order.customerName}</strong>
-                                    ${isSpecial ? '<span class="badge special" style="margin-left:6px;font-size:11px;">Special Occasion</span>' : ''}
+                                    ${occasionBadge}
                                     <br>
                                     <small style="color:#888;">${date}</small>
                                 </div>
@@ -1286,7 +1244,10 @@
                             </div>
                         </div>`;
                 });
-            } catch (e) { console.error('Error loading custom orders:', e); }
+            } catch (e) {
+                console.error('Error loading custom orders:', e);
+                renderLoadError('customOrdersList', 'custom cake requests', e);
+            }
         }
 
         async function quickUpdateCustomStatus(id, status) {
@@ -1334,8 +1295,7 @@
         // ─── ANALYTICS ──────────────────────────────────────────
         async function loadAnalytics() {
             try {
-                const res = await fetch(`${API_URL}/analytics`);
-                const data = await res.json();
+                const data = await fetchJSON(`${API_URL}/analytics`);
                 if (data.success) {
                     document.getElementById('analytics-revenue').innerText = `NPR ${data.data.totalRevenue}`;
                     document.getElementById('analytics-orders').innerText = data.data.totalOrders;
@@ -1345,16 +1305,15 @@
         }
 
         // ─── INIT ───────────────────────────────────────────
-        window.onload = () => {
+        document.addEventListener('DOMContentLoaded', () => {
             loadAnalytics();
             loadMenu();
             loadOrders();
             loadMessages();
-            loadWholesaleApps();
             loadPromos();
             loadUsers();
             loadCustomOrders();
-        };
+        });
     </script>
 </body>
 </html>

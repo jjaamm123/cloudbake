@@ -165,16 +165,15 @@ const sendWelcomeEmail = async ({ to, name }) => {
 
       <div style="background:#fdf2ff; border-radius:12px; padding:20px 24px; margin:0 0 24px;">
         <h3 style="margin:0 0 12px; color:#d11aff; font-size:15px;">
-          🏅 You've already earned 100 Loyalty Points!
+          🏅 You've already earned 10 Loyalty Points!
         </h3>
         <p style="margin:0; color:#666; font-size:14px; line-height:1.6;">
-          Keep ordering to unlock <strong>Silver</strong> (500 pts) and
-          <strong>Gold</strong> (1500 pts) perks — including discounts,
-          free delivery, and exclusive birthday bonuses.
+          Earn 1 point per NPR 10 spent as you order and unlock <strong>Silver</strong> (500 pts),
+          <strong>Gold</strong> (1,500 pts), and <strong>Platinum</strong> (3,000 pts) tiers.
         </p>
       </div>
 
-      ${emailButton('Start Ordering', `${process.env.FRONTEND_URL || 'http://localhost:3000'}/menu.html`)}
+      ${emailButton('Start Ordering', `${process.env.FRONTEND_URL || 'http://localhost:5000'}/menu.html`)}
 
       <p style="color:#bbb; font-size:12px; text-align:center; margin:16px 0 0;">
         If you didn't create this account, you can safely ignore this email.
@@ -217,7 +216,7 @@ const sendLoginNotificationEmail = async ({ to, name, time, browser }) => {
         </p>
       </div>
 
-      ${emailButton('Go to My Account', `${process.env.FRONTEND_URL || 'http://localhost:3000'}/account.html`)}
+      ${emailButton('Go to My Account', `${process.env.FRONTEND_URL || 'http://localhost:5000'}/account.html`)}
     `);
 
     await transporter.sendMail({
@@ -368,7 +367,7 @@ const sendEnquiryReply = async ({ to, name, originalMessage, replyMessage }) => 
 
       <p style="color:#888; font-size:14px; line-height:1.6; margin:0;">
         Need more help? Simply reply to this email or visit our
-        <a href="${process.env.FRONTEND_URL || 'http://localhost:5500'}/contact.html"
+        <a href="${process.env.FRONTEND_URL || 'http://localhost:5000'}/contact.html"
            style="color:#ff85a2;">Contact Page</a>.
       </p>
     `);
@@ -413,7 +412,7 @@ const sendPromoBlast = async ({ to, promoCode, discountPercentage, expirationDat
         </p>
       </div>
 
-      ${emailButton('Shop Now', `${process.env.FRONTEND_URL || 'http://localhost:5500'}/menu.html`)}
+      ${emailButton('Shop Now', `${process.env.FRONTEND_URL || 'http://localhost:5000'}/menu.html`)}
 
       <p style="color:#bbb; font-size:12px; text-align:center; margin:16px 0 0;">
         You're receiving this because you're a valued CloudBake member.
@@ -430,38 +429,6 @@ const sendPromoBlast = async ({ to, promoCode, discountPercentage, expirationDat
     console.log(`✅ Promo blast email sent to ${to}`);
 };
 
-const sendWholesaleApprovalEmail = async (user) => {
-    const transporter = createTransporter();
-
-    const html = emailWrapper(`
-      <h2 style="margin:0 0 6px; color:#333; font-size:22px;">
-        🎉 Wholesale Account Approved!
-      </h2>
-      <p style="color:#888; margin:0 0 24px; font-size:15px;">
-        Hi <strong style="color:#333;">${user.businessName || user.name}</strong>, great news!
-        Your wholesale application has been reviewed and approved by our team.
-      </p>
-
-      <div style="background:#f0fff4; border-left:4px solid #2ecc71; border-radius:8px;
-                  padding:16px 20px; margin-bottom:20px;">
-        <p style="margin:0; color:#333; font-size:15px; line-height:1.6;">
-          You can now log in to your account and access wholesale pricing and bulk ordering features.
-        </p>
-      </div>
-
-      ${emailButton('Log In to Your Account', `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login.html?type=wholesale`)}
-    `);
-
-    await transporter.sendMail({
-        from:    `"CloudBake Wholesale" <${process.env.EMAIL_USER}>`,
-        to:      user.email,
-        subject: `🎉 Your Wholesale Application is Approved! | CloudBake`,
-        html
-    });
-
-    console.log(`✅ Wholesale approval email sent to ${user.email}`);
-};
-
 module.exports = {
     sendOrderConfirmationEmail,
     sendWelcomeEmail,
@@ -469,6 +436,5 @@ module.exports = {
     sendContactFormEmail,
     sendCustomOrderEmail,
     sendEnquiryReply,
-    sendPromoBlast,
-    sendWholesaleApprovalEmail
+    sendPromoBlast
 };

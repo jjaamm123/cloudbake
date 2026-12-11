@@ -195,9 +195,97 @@ const searchProducts = async (req, res) => {
 
 // ─── PERSONALIZED RECOMMENDATIONS (AI & ALGORITHMIC) ──────────────────────────
 
+function isProductInStock(product) {
+    if (product.isAvailable === false) return false;
+    if (product.sellAsPiece || product.sellAsWhole) {
+        return (product.sellAsPiece && (product.pieceStock || 0) > 0) ||
+               (product.sellAsWhole && (product.wholeStock || 0) > 0);
+    }
+    return product.stock === undefined || product.stock > 0;
+}
+
+function getDefaultVariantAndPrice(product) {
+    const hasPiece = Boolean(product.sellAsPiece && (product.pieceStock || 0) > 0);
+    const hasWhole = Boolean(product.sellAsWhole && (product.wholeStock || 0) > 0);
+
+    if (hasPiece) {
+        return { defaultVariant: 'piece', defaultPrice: product.piecePrice || product.price || 0 };
+    }
+    if (hasWhole) {
+        return { defaultVariant: 'whole', defaultPrice: product.wholePrice || product.price || 0 };
+    }
+    return { defaultVariant: '', defaultPrice: product.price || 0 };
+}
+
+function cleanProductName(name) {
+    return String(name || '')
+        .replace(/\s*\((piece|whole)\)\s*$/i, '')
+        .trim()
+        .toLowerCase();
+}
+
+function matchOrderItemToProduct(item, productById, productByCleanName) {
+    if (item.product) {
+        const byId = productById.get(item.product.toString());
+        if (byId) return byId;
+    }
+    if (item.name) {
+        return productByCleanName.get(cleanProductName(item.name)) || null;
+    }
+    return null;
+}
+
+async function computeGlobalOrderSignals(allProducts) {
+    const productById = new Map(allProducts.map(p => [p._id.toString(), p]));
+    const productByCleanName = new Map(allProducts.map(p => [cleanProductName(p.name), p]));
+
+    const salesStats = new Map(); // productId -> { unitsSold, orderCount }
+    const coOccurrence = new Map(); // productIdA -> Map(productIdB -> count)
+
+    const orders = await Order.find({ status: { $ne: 'Cancelled' } })
+        .select('orderItems')
+        .lean();
+
+    for (const order of orders) {
+        const orderProductIds = [];
+        for (const item of order.orderItems || []) {
+            const matched = matchOrderItemToProduct(item, productById, productByCleanName);
+            if (!matched) continue;
+            const pid = matched._id.toString();
+            const qty = Math.max(1, Number(item.qty) || 1);
+
+            const prev = salesStats.get(pid) || { unitsSold: 0, orderCount: 0 };
+            prev.unitsSold += qty;
+            prev.orderCount += 1;
+            salesStats.set(pid, prev);
+
+            if (!orderProductIds.includes(pid)) {
+                orderProductIds.push(pid);
+            }
+        }
+
+        // Track co-purchased products within the same order
+        for (let i = 0; i < orderProductIds.length; i++) {
+            for (let j = 0; j < orderProductIds.length; j++) {
+                if (i === j) continue;
+                const a = orderProductIds[i];
+                const b = orderProductIds[j];
+                if (!coOccurrence.has(a)) coOccurrence.set(a, new Map());
+                const inner = coOccurrence.get(a);
+                inner.set(b, (inner.get(b) || 0) + 1);
+            }
+        }
+    }
+
+    return { productById, productByCleanName, salesStats, coOccurrence };
+}
+
 /**
  * @route   GET /api/products/recommendations/personalized
- * @desc    Personalized "Just For You" recommendations based on purchases, browsing, & ratings
+ * @desc    Two-stage recommendations:
+ *          - First-time user (0 past orders): recommends real best-sellers from MongoDB orders
+ *          - Repeat customer (1+ past orders): progressively adapts to past order frequency,
+ *            recency, category affinity, co-purchased items, and reviews
  * @access  Public / Optional Auth
  */
 const getPersonalizedRecommendations = async (req, res) => {
@@ -209,38 +297,38 @@ const getPersonalizedRecommendations = async (req, res) => {
         if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
             try {
                 const token = req.headers.authorization.split(' ')[1];
-                const decoded = jwt.verify(token, process.env.JWT_SECRET);
+                const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
                 user = await User.findById(decoded.id).select('-password');
             } catch (err) {
-                user = null; // Ignore invalid or expired token gracefully
+                user = null;
             }
         }
 
-        // Fetch all active products
+        const limit = Math.min(12, Math.max(1, parseInt(req.query.limit, 10) || 6));
+        const excludeIds = new Set(
+            (req.query.excludeIds || '').split(',').map(s => s.trim()).filter(Boolean)
+        );
+        const cartIds = (req.query.cartIds || '').split(',').map(s => s.trim()).filter(Boolean);
+
+        // Fetch active products
         const allProducts = await Product.find({ isAvailable: { $ne: false } }).lean();
         if (!allProducts || allProducts.length === 0) {
-            return res.json({ success: true, personalized: false, recommendations: [] });
+            return res.json({
+                success: true,
+                mode: 'bestsellers',
+                personalized: false,
+                orderCount: 0,
+                recommendations: []
+            });
         }
 
-        // Parse recently viewed product IDs passed from client browsing history
-        let viewedIds = [];
-        if (req.query.viewedIds) {
-            try {
-                viewedIds = req.query.viewedIds.split(',').map(s => s.trim()).filter(Boolean);
-            } catch (e) {
-                viewedIds = [];
-            }
-        }
+        const {
+            productById,
+            productByCleanName,
+            salesStats,
+            coOccurrence
+        } = await computeGlobalOrderSignals(allProducts);
 
-        const categoryScores = {
-            'Cakes': 0,
-            'Pastries': 0,
-            'Donuts': 0,
-            'Breads': 0,
-            'Seasonal': 0
-        };
-
-        const purchasedProductIds = new Set();
         const COMPLEMENTARY_MAP = {
             'Cakes': ['Pastries', 'Donuts'],
             'Pastries': ['Cakes', 'Breads'],
@@ -249,59 +337,92 @@ const getPersonalizedRecommendations = async (req, res) => {
             'Seasonal': ['Cakes', 'Pastries']
         };
 
-        let hasHistory = false;
+        // Gather live cart category & co-purchase context (if called from cart/checkout)
+        const cartCategories = new Set();
+        const cartCoPurchaseScores = new Map();
+        for (const cId of cartIds) {
+            const cartProd = productById.get(cId);
+            if (cartProd?.category) cartCategories.add(cartProd.category);
+            const peers = coOccurrence.get(cId);
+            if (peers) {
+                for (const [peerId, cnt] of peers.entries()) {
+                    cartCoPurchaseScores.set(peerId, (cartCoPurchaseScores.get(peerId) || 0) + cnt);
+                }
+            }
+        }
 
-        // 1. Gather purchase history if authenticated
+        // Gather authenticated customer's real purchase & review history
+        let userOrders = [];
+        const productPurchaseHistory = new Map(); // pid -> { timesOrdered, totalUnits, recencyScore }
+        const categoryScores = {
+            'Cakes': 0,
+            'Pastries': 0,
+            'Donuts': 0,
+            'Breads': 0,
+            'Seasonal': 0
+        };
+        const userCoPurchaseScores = new Map();
+        const userReviewScores = new Map(); // pid -> rating
+
         if (user) {
-            const userOrders = await Order.find({
+            userOrders = await Order.find({
                 user: user._id,
                 status: { $ne: 'Cancelled' }
-            }).lean();
+            }).sort({ createdAt: -1 }).lean();
 
-            if (userOrders.length > 0) {
-                hasHistory = true;
-                userOrders.forEach(order => {
-                    (order.orderItems || []).forEach(item => {
-                        if (item.product) {
-                            purchasedProductIds.add(item.product.toString());
+            userOrders.forEach((order, orderIdx) => {
+                // Most recent orders get stronger weight (exponential decay)
+                const recencyDecay = Math.pow(0.85, orderIdx);
+
+                for (const item of order.orderItems || []) {
+                    const prod = matchOrderItemToProduct(item, productById, productByCleanName);
+                    if (!prod) continue;
+
+                    const pid = prod._id.toString();
+                    const qty = Math.max(1, Number(item.qty) || 1);
+
+                    const hist = productPurchaseHistory.get(pid) || {
+                        timesOrdered: 0,
+                        totalUnits: 0,
+                        recencyScore: 0
+                    };
+                    hist.timesOrdered += 1;
+                    hist.totalUnits += qty;
+                    hist.recencyScore += qty * recencyDecay;
+                    productPurchaseHistory.set(pid, hist);
+
+                    if (prod.category && categoryScores[prod.category] !== undefined) {
+                        categoryScores[prod.category] += qty * 25 * recencyDecay;
+                    }
+
+                    // Co-purchase boost from global order patterns
+                    const peers = coOccurrence.get(pid);
+                    if (peers) {
+                        for (const [peerId, cnt] of peers.entries()) {
+                            userCoPurchaseScores.set(
+                                peerId,
+                                (userCoPurchaseScores.get(peerId) || 0) + cnt * recencyDecay
+                            );
                         }
-                        // Find product to record category interest
-                        const prod = allProducts.find(p =>
-                            (item.product && p._id.toString() === item.product.toString()) ||
-                            (item.name && p.name.toLowerCase() === item.name.toLowerCase())
-                        );
-                        if (prod && prod.category && categoryScores[prod.category] !== undefined) {
-                            categoryScores[prod.category] += (item.qty || 1) * 20;
-                        }
-                    });
-                });
+                    }
+                }
+            });
+
+            const userReviews = await Review.find({ user: user._id }).lean();
+            for (const rev of userReviews) {
+                const pid = rev.product.toString();
+                userReviewScores.set(pid, rev.rating);
+                const prod = productById.get(pid);
+                if (prod && prod.category && categoryScores[prod.category] !== undefined && rev.rating >= 4) {
+                    categoryScores[prod.category] += rev.rating * 4;
+                }
             }
-
-            // Also check customer's past 4-5 star reviews
-            const userReviews = await Review.find({ user: user._id, rating: { $gte: 4 } }).lean();
-            userReviews.forEach(rev => {
-                const prod = allProducts.find(p => p._id.toString() === rev.product.toString());
-                if (prod && prod.category && categoryScores[prod.category] !== undefined) {
-                    categoryScores[prod.category] += rev.rating * 5;
-                    hasHistory = true;
-                }
-            });
         }
 
-        // 2. Incorporate client-side browsing history (viewedIds)
-        if (viewedIds.length > 0) {
-            viewedIds.forEach((vId, idx) => {
-                const prod = allProducts.find(p => p._id.toString() === vId);
-                if (prod && prod.category && categoryScores[prod.category] !== undefined) {
-                    // More recently viewed products carry higher weight
-                    const weight = Math.max(5, 20 - (idx * 3));
-                    categoryScores[prod.category] += weight;
-                    hasHistory = true;
-                }
-            });
-        }
+        const orderCount = userOrders.length;
+        const isReturningUser = orderCount > 0;
 
-        // 3. Compute top category preference
+        // Top preferred category for returning users
         let topCategory = null;
         let highestCategoryScore = 0;
         for (const [cat, score] of Object.entries(categoryScores)) {
@@ -311,87 +432,171 @@ const getPersonalizedRecommendations = async (req, res) => {
             }
         }
 
-        // 4. Score each candidate product
-        const scoredProducts = allProducts.map(p => {
-            const pIdStr = p._id.toString();
+        // Progressive multiplier: stronger personalization as user orders again and again
+        const repeatStrength = isReturningUser
+            ? Math.min(2.5, 1 + (orderCount - 1) * 0.35)
+            : 0;
+
+        const candidateProducts = allProducts.filter(p => {
+            if (!isProductInStock(p)) return false;
+            if (excludeIds.has(p._id.toString())) return false;
+            return true;
+        });
+
+        const scoredProducts = candidateProducts.map(p => {
+            const pid = p._id.toString();
+            const stats = salesStats.get(pid) || { unitsSold: 0, orderCount: 0 };
+            const { defaultVariant, defaultPrice } = getDefaultVariantAndPrice(p);
+
+            // Global best-seller base score (only count real ratings when numReviews > 0)
+            const effectiveRating = (p.numReviews || 0) > 0 ? (p.rating || 0) : 0;
+            const bestSellerScore =
+                (stats.unitsSold * 25) +
+                (stats.orderCount * 15) +
+                (effectiveRating * 4) +
+                (Math.min(p.numReviews || 0, 10) * 2) +
+                (p.isSpecial ? 6 : 0);
+
+            // Live cart pairing bonus (when called from cart or checkout)
+            let cartPairingBoost = 0;
+            if (cartCategories.size > 0) {
+                if (cartCategories.has(p.category)) cartPairingBoost += 12;
+                for (const cCat of cartCategories) {
+                    if ((COMPLEMENTARY_MAP[cCat] || []).includes(p.category)) {
+                        cartPairingBoost += 15;
+                    }
+                }
+                cartPairingBoost += (cartCoPurchaseScores.get(pid) || 0) * 10;
+            }
+
             let score = 0;
             let reason = 'Bakery Favorite';
             let tag = 'Popular';
 
-            // Base quality score from rating and review count
-            score += (p.rating || 4.5) * 6; // up to 30 pts
-            score += Math.min(p.numReviews || 0, 10) * 2; // up to 20 pts
-            if (p.isSpecial) score += 12;
+            if (!isReturningUser) {
+                // ── STAGE 1: First-time user -> Recommend global Best-Sellers ──
+                score = bestSellerScore + cartPairingBoost;
 
-            if (hasHistory) {
-                const catScore = categoryScores[p.category] || 0;
-                if (catScore > 0) {
-                    score += Math.min(catScore, 60);
-                    reason = `Because you love ${p.category}`;
-                    tag = 'Just For You';
-                }
-
-                // Complementary category boost
-                if (topCategory && COMPLEMENTARY_MAP[topCategory]?.includes(p.category)) {
-                    score += 25;
-                    if (reason === 'Bakery Favorite') {
-                        reason = `Pairs deliciously with your taste for ${topCategory}`;
-                        tag = 'Perfect Pairing';
-                    }
-                }
-
-                // If user has already purchased this item, offer it as a favorite re-order
-                if (purchasedProductIds.has(pIdStr)) {
-                    score += 15;
-                    reason = 'Based on your previous orders';
-                    tag = 'Order Again';
-                } else if (catScore > 0) {
-                    // Discovery bonus for new items in favorite category
-                    score += 20;
-                    reason = `Handpicked treat in ${p.category} you might love`;
-                    tag = 'Recommended';
+                if (stats.unitsSold > 0) {
+                    tag = 'Best Seller';
+                    reason = stats.orderCount > 1
+                        ? `Most ordered (${stats.unitsSold} sold)`
+                        : 'Popular with CloudBake customers';
+                } else if (cartPairingBoost > 0) {
+                    tag = 'Pairs Well';
+                    reason = 'Pairs deliciously with your cart';
+                } else if ((p.numReviews || 0) > 0 && p.rating >= 4.5) {
+                    tag = 'Top Rated';
+                    reason = 'Highest-rated bakery favorite';
+                } else if (p.isSpecial) {
+                    tag = 'Chef Special';
+                    reason = "Chef's special recommendation";
+                } else {
+                    tag = 'Popular';
+                    reason = `Customer favorite in ${p.category}`;
                 }
             } else {
-                // Cold-start for brand new guests
-                if (p.rating >= 4.7) {
-                    reason = 'Top-rated bakery favorite';
+                // ── STAGE 2: Repeat customer -> Progressive personalization from past orders ──
+                const hist = productPurchaseHistory.get(pid);
+                const catAffinity = categoryScores[p.category] || 0;
+                const coScore = userCoPurchaseScores.get(pid) || 0;
+                const userRating = userReviewScores.get(pid);
+
+                // Blend shrinking global weight + growing personal history weight
+                let personalScore = 0;
+
+                if (hist) {
+                    // Past purchased items: stronger as they order it repeatedly & recently
+                    personalScore += (hist.timesOrdered * 45 + hist.recencyScore * 30) * repeatStrength;
+                }
+
+                if (catAffinity > 0) {
+                    personalScore += Math.min(catAffinity, 120) * repeatStrength;
+                }
+
+                if (topCategory && COMPLEMENTARY_MAP[topCategory]?.includes(p.category)) {
+                    personalScore += 28 * repeatStrength;
+                }
+
+                if (coScore > 0) {
+                    personalScore += coScore * 22 * repeatStrength;
+                }
+
+                if (userRating !== undefined) {
+                    if (userRating >= 4) personalScore += userRating * 8;
+                    else if (userRating <= 2) personalScore -= 60; // Avoid items user rated poorly
+                }
+
+                score = (bestSellerScore * 0.25) + personalScore + cartPairingBoost;
+
+                if (hist && hist.timesOrdered >= 2) {
+                    tag = 'Your Favorite';
+                    reason = `Ordered ${hist.timesOrdered} times by you`;
+                } else if (hist) {
+                    tag = 'Order Again';
+                    reason = 'Based on your past order';
+                } else if (coScore > 0) {
+                    tag = 'Bought Together';
+                    reason = 'Often ordered with your favorites';
+                } else if (catAffinity > 0) {
+                    tag = 'For You';
+                    reason = `Because you love ${p.category}`;
+                } else if (topCategory && COMPLEMENTARY_MAP[topCategory]?.includes(p.category)) {
+                    tag = 'Pairs Well';
+                    reason = `Pairs well with your taste for ${topCategory}`;
+                } else if (stats.unitsSold > 0) {
                     tag = 'Best Seller';
-                } else if (p.isSpecial) {
-                    reason = "Chef's special recommendation";
-                    tag = 'Special';
+                    reason = 'Popular best seller you have not tried yet';
                 } else {
-                    reason = `Popular in ${p.category}`;
-                    tag = 'Trending';
+                    tag = 'Recommended';
+                    reason = `Picked from our ${p.category} menu`;
                 }
             }
 
             return {
                 ...p,
+                defaultVariant,
+                defaultPrice,
+                unitsSold: stats.unitsSold,
                 score,
                 recommendationReason: reason,
                 affinityTag: tag
             };
         });
 
-        // 5. Sort by descending score
         scoredProducts.sort((a, b) => b.score - a.score);
 
-        // Ensure category diversity: at most 3 items from any single category in top 6
+        // Keep category diversity so one category doesn't fill all slots unnecessarily
         const categoryCounts = {};
         const finalRecommendations = [];
+        const maxPerCategory = Math.max(2, Math.ceil(limit / 2));
+
         for (const item of scoredProducts) {
-            categoryCounts[item.category] = (categoryCounts[item.category] || 0);
-            if (categoryCounts[item.category] < 3 || finalRecommendations.length < 4) {
-                categoryCounts[item.category]++;
+            const cnt = categoryCounts[item.category] || 0;
+            if (cnt < maxPerCategory || finalRecommendations.length < Math.min(4, limit)) {
+                categoryCounts[item.category] = cnt + 1;
                 finalRecommendations.push(item);
             }
-            if (finalRecommendations.length >= 6) break;
+            if (finalRecommendations.length >= limit) break;
+        }
+
+        // Fill remaining slots if diversity cap skipped items and we haven't reached limit
+        if (finalRecommendations.length < limit) {
+            const chosenIds = new Set(finalRecommendations.map(i => i._id.toString()));
+            for (const item of scoredProducts) {
+                if (!chosenIds.has(item._id.toString())) {
+                    finalRecommendations.push(item);
+                    if (finalRecommendations.length >= limit) break;
+                }
+            }
         }
 
         res.json({
             success: true,
-            personalized: hasHistory,
-            topCategory: topCategory || null,
+            mode: isReturningUser ? 'personalized' : 'bestsellers',
+            personalized: isReturningUser,
+            orderCount,
+            topCategory: isReturningUser ? (topCategory || null) : null,
             recommendations: finalRecommendations
         });
 
@@ -402,6 +607,31 @@ const getPersonalizedRecommendations = async (req, res) => {
 };
 
 // ─── PRODUCT RATING AND REVIEWS ───────────────────────────────────────────────
+
+function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * @route   GET /api/products/reviews/recent
+ * @desc    Fetch recent verified customer reviews for homepage display
+ * @access  Public
+ */
+const getRecentReviews = async (req, res) => {
+    try {
+        await connectDB();
+        const reviews = await Review.find()
+            .populate('product', 'name')
+            .sort({ createdAt: -1 })
+            .limit(6)
+            .lean();
+
+        res.json({ success: true, reviews });
+    } catch (error) {
+        console.error('Error fetching recent reviews:', error);
+        res.status(500).json({ success: false, message: 'Server error retrieving recent reviews' });
+    }
+};
 
 /**
  * @route   GET /api/products/:id/reviews
@@ -426,7 +656,7 @@ const getProductReviews = async (req, res) => {
             success: true,
             productId: product._id,
             productName: product.name,
-            averageRating: product.rating || 4.5,
+            averageRating: reviews.length > 0 ? product.rating : 0,
             numReviews: reviews.length,
             reviews
         });
@@ -458,7 +688,7 @@ const checkCanReview = async (req, res) => {
             status: { $in: ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered'] },
             $or: [
                 { 'orderItems.product': productId },
-                { 'orderItems.name': new RegExp(`^${product.name}`, 'i') }
+                { 'orderItems.name': new RegExp(`^${escapeRegex(product.name)}`, 'i') }
             ]
         });
 
@@ -508,7 +738,7 @@ const addOrUpdateReview = async (req, res) => {
             status: { $in: ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered'] },
             $or: [
                 { 'orderItems.product': productId },
-                { 'orderItems.name': new RegExp(`^${product.name}`, 'i') }
+                { 'orderItems.name': new RegExp(`^${escapeRegex(product.name)}`, 'i') }
             ]
         });
 
@@ -568,6 +798,7 @@ module.exports = {
     getAllProducts,
     searchProducts,
     getPersonalizedRecommendations,
+    getRecentReviews,
     getProductReviews,
     checkCanReview,
     addOrUpdateReview

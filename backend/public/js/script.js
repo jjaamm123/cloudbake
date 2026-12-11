@@ -1,64 +1,45 @@
 const hamburger = document.getElementById('hamburger');
 const navMenu = document.querySelector('.nav-menu');
 
-hamburger.addEventListener('click', () => {
-    hamburger.classList.toggle('active');
-    navMenu.classList.toggle('active');
-});
+if (hamburger && navMenu) {
+    hamburger.addEventListener('click', () => {
+        hamburger.classList.toggle('active');
+        navMenu.classList.toggle('active');
+    });
 
-document.addEventListener('click', (e) => {
-    if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
-        hamburger.classList.remove('active');
-        navMenu.classList.remove('active');
-    }
-});
+    document.addEventListener('click', (e) => {
+        if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
+            hamburger.classList.remove('active');
+            navMenu.classList.remove('active');
+        }
+    });
+}
 
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function(e) {
-        e.preventDefault();
         const targetId = this.getAttribute('href');
-        if (targetId === '#') return;
-        
+        if (!targetId || targetId === '#') return;
         const targetElement = document.querySelector(targetId);
         if (targetElement) {
+            e.preventDefault();
             window.scrollTo({
                 top: targetElement.offsetTop - 80,
                 behavior: 'smooth'
             });
             
-            hamburger.classList.remove('active');
-            navMenu.classList.remove('active');
+            hamburger?.classList.remove('active');
+            navMenu?.classList.remove('active');
         }
     });
 });
 
-let cartCount = 0;
-const cartCountElement = document.querySelector('.cart-count');
-const toast = document.getElementById('toast');
-
-document.querySelectorAll('.add-btn').forEach(button => {
-    button.addEventListener('click', function() {
-        const item = this.getAttribute('data-item');
-        
-        cartCount++;
-        cartCountElement.textContent = cartCount;
-        
-        toast.classList.add('show');
-        setTimeout(() => {
-            toast.classList.remove('show');
-        }, 2000);
-        
-        this.innerHTML = '<i class="fas fa-check"></i>';
-        this.style.background = 'var(--primary)';
-        
-        setTimeout(() => {
-            this.innerHTML = '<i class="fas fa-plus"></i>';
-            this.style.background = 'var(--secondary)';
-        }, 1000);
-        
-        console.log(`Added to cart: ${item}`);
-    });
-});
+function resolveProductImage(imagePath) {
+    if (!imagePath) return 'img/donuts.jpg';
+    if (imagePath.startsWith('http') || imagePath.startsWith('/') || imagePath.startsWith('img/')) {
+        return imagePath;
+    }
+    return `/uploads/${imagePath}`;
+}
 
 
 
@@ -172,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadCloudFavorites();
     loadJustForYouRecommendations();
     loadDynamicStats();
+    loadHomepageReviews();
 
     // ── Feature 2A: Auto-scroll to top on every page load ─────────────────
     // Ensures the browser never lands mid-page when navigating between pages.
@@ -238,10 +220,14 @@ async function loadCloudFavorites() {
 
         const products = await res.json();
 
-        // Filter to available products, then sort by rating desc, take top 4.
+        // Filter to available products, prioritizing items with real reviews, specials, then catalog order
         const favorites = products
             .filter(p => p.isAvailable !== false)
-            .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+            .sort((a, b) => {
+                const aScore = (a.numReviews > 0 ? a.rating : 0) * 10 + (a.numReviews || 0) * 2 + (a.isSpecial ? 5 : 0);
+                const bScore = (b.numReviews > 0 ? b.rating : 0) * 10 + (b.numReviews || 0) * 2 + (b.isSpecial ? 5 : 0);
+                return bScore - aScore;
+            })
             .slice(0, 4);
 
         if (favorites.length === 0) {
@@ -256,9 +242,7 @@ async function loadCloudFavorites() {
 
         favorites.forEach((product, i) => {
             // Resolve image
-            const imgSrc = product.image && product.image.startsWith('http')
-                ? product.image
-                : `/uploads/${product.image}`;
+            const imgSrc = resolveProductImage(product.image);
 
             const badge = badges[i] || '';
             const badgeHtml = badge ? `<div class="item-badge">${badge}</div>` : '';
@@ -298,7 +282,7 @@ async function loadCloudFavorites() {
 
             const variantSelectHtml = (hasPiece && hasWhole) ? `
                 <select class="variant-select" data-id="${product._id}"
-                        style="width:100%;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:6px;cursor:pointer;">
+                        style="width:100%;height:36px;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     <option value="piece">🍰 Piece — Rs ${product.piecePrice}</option>
                     <option value="whole">🎂 Whole Cake — Rs ${product.wholePrice}</option>
                 </select>` : '';
@@ -309,7 +293,7 @@ async function loadCloudFavorites() {
 
             const qtyHtml = hasOptions ? `
                 <select class="qty-select" data-id="${product._id}"
-                        style="width:64px;padding:6px 4px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
+                        style="width:58px;height:38px;padding:6px 4px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     ${buildQtyOptions(defaultStock)}
                 </select>` : '';
 
@@ -322,14 +306,14 @@ async function loadCloudFavorites() {
 
             card.innerHTML = `
                 <div class="item-image">
-                    <img src="${imgSrc}" alt="${product.name}" onerror="this.src='img/placeholder.jpg'">
+                    <img src="${imgSrc}" alt="${product.name}" onerror="this.src='img/donuts.jpg'">
                     ${badgeHtml}
                 </div>
                 <div class="item-content">
                     <h3>${product.name}</h3>
                     <p>${product.description}</p>
-                    ${variantSelectHtml}
-                    <div class="item-footer" style="margin-top:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    ${variantSelectHtml ? `<div class="item-option-slot">${variantSelectHtml}</div>` : '<div class="item-option-slot"></div>'}
+                    <div class="item-footer">
                         ${priceHtml}
                         <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
                             ${qtyHtml}
@@ -438,7 +422,7 @@ async function loadDynamicStats() {
         if (!data.success) return;
 
         if (ratingEl) {
-            animateValue(ratingEl, 0, data.averageRating || 4.9, 1000, 1);
+            animateValue(ratingEl, 0, data.averageRating ?? 0, 1000, 1);
         }
         if (ordersEl) {
             animateValue(ordersEl, 0, data.totalOrders || 0, 1200, 0);
@@ -494,17 +478,10 @@ async function loadJustForYouRecommendations() {
 
     try {
         const token = localStorage.getItem('cloudbakes_token');
-        const viewedIds = JSON.parse(localStorage.getItem('cloudbake_viewed_products') || '[]');
-
-        const queryParams = new URLSearchParams();
-        if (viewedIds.length > 0) {
-            queryParams.set('viewedIds', viewedIds.slice(0, 10).join(','));
-        }
-
         const headers = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`/api/products/recommendations/personalized?${queryParams.toString()}`, { headers });
+        const res = await fetch('/api/products/recommendations/personalized?limit=6', { headers });
         if (!res.ok) throw new Error('API error fetching recommendations');
         const data = await res.json();
 
@@ -514,41 +491,39 @@ async function loadJustForYouRecommendations() {
             return;
         }
 
-        // Update tag or subtitle if personalized for this user
+        // Update tag and subtitle dynamically based on first-time vs repeat customer
         const tagEl      = document.getElementById('jfy-tag');
         const subtitleEl = document.getElementById('jfy-subtitle');
-        if (data.personalized) {
-            if (tagEl) tagEl.textContent = '✨ Tailored Just For You';
-            if (subtitleEl && data.topCategory) {
-                subtitleEl.textContent = `Picks inspired by your taste for ${data.topCategory} and previous orders`;
+        if (data.personalized && data.orderCount > 0) {
+            if (tagEl) {
+                tagEl.textContent = `Tailored From ${data.orderCount} Past Order${data.orderCount === 1 ? '' : 's'}`;
             }
+            if (subtitleEl) {
+                subtitleEl.textContent = data.topCategory
+                    ? `Recommended from your order history and favorite category: ${data.topCategory}`
+                    : 'Recommended from your past CloudBake orders';
+            }
+        } else {
+            if (tagEl) tagEl.textContent = 'Best Sellers';
+            if (subtitleEl) subtitleEl.textContent = 'First time here? Start with our most-ordered customer favorites';
         }
 
         container.innerHTML = '';
 
         recommendations.forEach(product => {
-            const imgSrc = product.image && product.image.startsWith('http')
-                ? product.image
-                : `/uploads/${product.image}`;
+            const imgSrc = resolveProductImage(product.image);
 
             const hasPiece = product.sellAsPiece && product.pieceStock > 0;
             const hasWhole = product.sellAsWhole && product.wholeStock > 0;
             const hasOptions = hasPiece || hasWhole;
 
-            let defaultVariant = '', defaultPrice = product.price, defaultStock = product.stock;
-            if (hasPiece && hasWhole) {
-                defaultVariant = 'piece';
-                defaultPrice   = product.piecePrice;
-                defaultStock   = product.pieceStock;
-            } else if (hasPiece) {
-                defaultVariant = 'piece';
-                defaultPrice   = product.piecePrice;
-                defaultStock   = product.pieceStock;
-            } else if (hasWhole) {
-                defaultVariant = 'whole';
-                defaultPrice   = product.wholePrice;
-                defaultStock   = product.wholeStock;
-            }
+            const defaultVariant = product.defaultVariant !== undefined
+                ? product.defaultVariant
+                : (hasPiece ? 'piece' : hasWhole ? 'whole' : '');
+            const defaultPrice = product.defaultPrice !== undefined
+                ? product.defaultPrice
+                : (defaultVariant === 'piece' ? product.piecePrice : defaultVariant === 'whole' ? product.wholePrice : product.price);
+            const defaultStock = defaultVariant === 'piece' ? product.pieceStock : defaultVariant === 'whole' ? product.wholeStock : product.stock;
 
             const isOutOfStock = defaultStock === 0 && !hasOptions;
             const cardOpacity  = isOutOfStock ? '0.6' : '1';
@@ -559,6 +534,18 @@ async function loadJustForYouRecommendations() {
 
             const badgeText  = product.affinityTag || 'Recommended';
             const reasonText = product.recommendationReason || 'Popular bakery treat';
+
+            const reviewCount = product.numReviews || 0;
+            const ratingHtml = reviewCount > 0
+                ? `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 12px;font-size:13px;color:#ffb703;">
+                        <i class="fas fa-star"></i>
+                        <span style="font-weight:700;color:#2c3e50;">${Number(product.rating).toFixed(1)}</span>
+                        <span style="color:#888;font-size:12px;">(${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'})</span>
+                   </div>`
+                : `<div style="display:flex;align-items:center;gap:6px;margin:8px 0 12px;font-size:12px;color:#888;">
+                        <i class="far fa-star" style="color:#d1d5db;"></i>
+                        <span>No ratings yet</span>
+                   </div>`;
 
             card.innerHTML = `
                 <div class="item-image">
@@ -571,12 +558,8 @@ async function loadJustForYouRecommendations() {
                     </div>
                     <h3>${product.name}</h3>
                     <p>${product.description}</p>
-                    <div style="display:flex;align-items:center;gap:6px;margin:8px 0 12px;font-size:13px;color:#ffb703;">
-                        <i class="fas fa-star"></i>
-                        <span style="font-weight:700;color:#2c3e50;">${(product.rating || 4.5).toFixed(1)}</span>
-                        <span style="color:#888;font-size:12px;">(${product.numReviews || 0} reviews)</span>
-                    </div>
-                    <div class="item-footer" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
+                    ${ratingHtml}
+                    <div class="item-footer">
                         <span class="price">Rs ${defaultPrice}</span>
                         <button class="add-btn jfy-add-btn"
                                 data-id="${product._id}"
@@ -642,151 +625,65 @@ function trackProductView(productId) {
     } catch (e) {}
 }
 
-
-
-document.addEventListener('DOMContentLoaded', function() {
-    const isLoggedIn = localStorage.getItem('isLoggedIn');
-    const userData = JSON.parse(localStorage.getItem('cloudbakeUser'));
-    
-    if (isLoggedIn && userData) {
-        updateUIForLoggedInUser(userData);
+function renderStarIcons(rating) {
+    const r = Math.round((rating || 0) * 2) / 2;
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+        if (r >= i) html += '<i class="fas fa-star"></i>';
+        else if (r >= i - 0.5) html += '<i class="fas fa-star-half-alt"></i>';
+        else html += '<i class="far fa-star"></i>';
     }
-});
+    return html;
+}
 
-function updateUIForLoggedInUser(user) {
-    const navIcons = document.querySelector('.nav-icons');
-    if (navIcons) {
-        const userMenu = document.createElement('div');
-        userMenu.className = 'user-menu';
-        userMenu.innerHTML = `
-            <button class="user-btn">
-                <i class="fas fa-user"></i>
-                <span>${user.name.split(' ')[0]}</span>
-                <i class="fas fa-chevron-down"></i>
-            </button>
-            <div class="user-dropdown">
-                <a href="account.html" class="dropdown-item">
-                    <i class="fas fa-user-circle"></i> My Account
-                </a>
-                <a href="loyalty.html" class="dropdown-item">
-                    <i class="fas fa-crown"></i> Loyalty (${user.points} pts)
-                </a>
-                ${user.role === 'wholesale' ? `
-                <a href="wholesale.html" class="dropdown-item">
-                    <i class="fas fa-store"></i> Wholesale Portal
-                </a>
-                ` : ''}
-                <hr>
-                <a href="#" class="dropdown-item logout-btn">
-                    <i class="fas fa-sign-out-alt"></i> Logout
-                </a>
-            </div>
-        `;
-        
-        const cartBtn = document.querySelector('.cart-btn');
-        navIcons.insertBefore(userMenu, cartBtn);
-        
-        const logoutBtn = userMenu.querySelector('.logout-btn');
-        if (logoutBtn) {
-            logoutBtn.addEventListener('click', function(e) {
-                e.preventDefault();
-                localStorage.removeItem('isLoggedIn');
-                localStorage.removeItem('cloudbakeUser');
-                location.reload();
-            });
+async function loadHomepageReviews() {
+    const container = document.getElementById('homepage-reviews-container');
+    if (!container) return;
+
+    container.innerHTML = '<p style="text-align:center;color:#888;grid-column:1/-1;">Loading verified customer reviews...</p>';
+
+    try {
+        const res = await fetch('/api/products/reviews/recent');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const reviews = (data.reviews || []).slice(0, 3);
+
+        if (reviews.length === 0) {
+            container.innerHTML = `
+                <div style="grid-column:1/-1;text-align:center;padding:30px;background:#fff;border-radius:16px;box-shadow:var(--shadow);">
+                    <p style="margin-bottom:12px;color:#666;">No verified customer reviews yet. Order from our menu and share your feedback!</p>
+                    <a href="menu.html" class="btn btn-primary"><i class="fas fa-utensils"></i> Browse Menu</a>
+                </div>`;
+            return;
         }
-        
-        const userBtn = userMenu.querySelector('.user-btn');
-        const dropdown = userMenu.querySelector('.user-dropdown');
-        
-        userBtn.addEventListener('click', function() {
-            dropdown.classList.toggle('show');
+
+        container.innerHTML = '';
+        reviews.forEach(rev => {
+            const dateStr = rev.createdAt
+                ? new Date(rev.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                : '';
+            const productName = rev.product?.name ? ` on ${rev.product.name}` : '';
+            const commentText = rev.comment
+                ? `"${rev.comment}"`
+                : `Rated ${rev.rating}/5${productName}.`;
+
+            const card = document.createElement('div');
+            card.className = 'review-card';
+            card.innerHTML = `
+                <div class="review-header">
+                    <img src="img/icon.jpg" alt="${rev.userName || 'Customer'}">
+                    <div>
+                        <h4>${rev.userName || 'Verified Customer'}</h4>
+                        <div class="stars">${renderStarIcons(rev.rating)}</div>
+                    </div>
+                </div>
+                <p class="review-text">${commentText}</p>
+                <span class="review-date">${rev.product?.name ? `${rev.product.name} · ` : ''}${dateStr}</span>
+            `;
+            container.appendChild(card);
         });
-        
-        document.addEventListener('click', function(e) {
-            if (!userMenu.contains(e.target)) {
-                dropdown.classList.remove('show');
-            }
-        });
+    } catch (err) {
+        console.error('Failed to load homepage reviews:', err);
+        container.innerHTML = '<p style="text-align:center;color:#888;grid-column:1/-1;">Could not load customer reviews right now.</p>';
     }
-    
-    const userMenuStyle = document.createElement('style');
-    userMenuStyle.textContent = `
-        .user-menu {
-            position: relative;
-            margin-right: 1rem;
-        }
-        
-        .user-btn {
-            background: linear-gradient(135deg, #ffafbd 0%, #ffc3a0 100%);
-            color: white;
-            border: none;
-            padding: 0.5rem 1rem;
-            border-radius: 50px;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            cursor: pointer;
-            font-weight: 500;
-            transition: all 0.3s ease;
-        }
-        
-        .user-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(255, 175, 189, 0.3);
-        }
-        
-        .user-dropdown {
-            position: absolute;
-            top: 100%;
-            right: 0;
-            background: white;
-            border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-            min-width: 200px;
-            padding: 0.5rem 0;
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(-10px);
-            transition: all 0.3s ease;
-            z-index: 1000;
-        }
-        
-        .user-dropdown.show {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(5px);
-        }
-        
-        .dropdown-item {
-            display: flex;
-            align-items: center;
-            gap: 0.8rem;
-            padding: 0.8rem 1.5rem;
-            color: #333;
-            text-decoration: none;
-            transition: all 0.3s ease;
-        }
-        
-        .dropdown-item:hover {
-            background: #f8f9fa;
-            color: #ff6b6b;
-        }
-        
-        .dropdown-item i {
-            width: 20px;
-            text-align: center;
-        }
-        
-        .user-dropdown hr {
-            margin: 0.5rem 0;
-            border: none;
-            border-top: 1px solid #eee;
-        }
-        
-        .logout-btn {
-            color: #ff4757 !important;
-        }
-    `;
-    document.head.appendChild(userMenuStyle);
 }

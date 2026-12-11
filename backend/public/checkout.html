@@ -35,17 +35,14 @@
                 <span>CloudBake</span>
             </a>
             <ul class="nav-menu">
-                <li><a href="index.html#home">Home</a></li>
+                <li><a href="index.html">Home</a></li>
                 <li><a href="menu.html">Menu</a></li>
-                <li><a href="index.html#custom">Create</a></li>
-                <li><a href="index.html#reviews">Reviews</a></li>
+                <li><a href="custom-maker.html">Custom Cake</a></li>
+                <li><a href="account.html?tab=orders">Orders</a></li>
                 <li><a href="contact.html">Contact</a></li>
             </ul>
             <div class="nav-icons">
-                <a href="#" class="cart-btn">
-                    <i class="fas fa-shopping-bag"></i>
-                    <span class="cart-count">0</span>
-                </a>
+                <div class="nav-auth" id="nav-auth-container"></div>
                 <div class="hamburger" id="hamburger">
                     <span></span>
                     <span></span>
@@ -204,7 +201,7 @@
                         <div class="terms-agreement">
                             <input type="checkbox" id="terms-agree">
                             <label for="terms-agree">
-                                I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>
+                                I confirm my delivery details and order are correct
                             </label>
                         </div>
                         
@@ -223,22 +220,36 @@
 
     <footer class="footer">
         <div class="container">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <div class="logo">
+                        <i class="fas fa-cloud"></i>
+                        <span>CloudBake</span>
+                    </div>
+                    <p>Artisanal baked goods crafted in our cloud kitchen and delivered fresh in Kathmandu Valley.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Quick Links</h4>
+                    <a href="index.html">Home</a>
+                    <a href="menu.html">Menu</a>
+                    <a href="custom-maker.html">Custom Cake</a>
+                    <a href="account.html?tab=orders">My Orders</a>
+                    <a href="contact.html">Contact &amp; Bulk Inquiry</a>
+                    <a href="login.html">Login</a>
+                </div>
+                <div class="footer-contact">
+                    <h4>Contact</h4>
+                    <p><i class="fas fa-envelope"></i> hello@cloudbake.com</p>
+                    <p><i class="fas fa-map-marker-alt"></i> Kathmandu Valley, Nepal</p>
+                </div>
+            </div>
             <div class="footer-bottom">
-                <p>&copy; 2023 CloudBake. All rights reserved.</p>
+                <p>&copy; 2026 CloudBake. All rights reserved.</p>
             </div>
         </div>
     </footer>
 
     <div class="toast" id="toast"></div>
-
-    <div class="cart-overlay" id="cart-overlay"></div>
-    <div class="cart-sidebar" id="cart-sidebar">
-        <div class="cart-header">
-            <h3>Your Cart</h3>
-            <button id="close-cart"><i class="fas fa-times"></i></button>
-        </div>
-        <div class="cart-body"><div id="cart-items"></div></div>
-    </div>
 
     <div class="modal-overlay" id="success-modal">
         <div class="modal-content">
@@ -247,7 +258,8 @@
             <p>Your order has been confirmed.</p>
             <p class="order-id">Order ID: <span id="order-id">...</span></p>
             <div class="modal-buttons">
-                <a href="index.html" class="btn btn-primary">Back to Home</a>
+                <a href="account.html?tab=orders" class="btn btn-primary">View My Orders</a>
+                <a href="index.html" class="btn btn-secondary">Back to Home</a>
             </div>
         </div>
     </div>
@@ -256,5 +268,6 @@
     <script src="js/loader.js"></script>
     <script src="js/cart.js"></script>
     <script src="js/checkout.js"></script>
+    <script src="js/auth.js"></script>
 </body>
 </html>

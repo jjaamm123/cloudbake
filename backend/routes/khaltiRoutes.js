@@ -1,6 +1,7 @@
-const express = require('express');
-const router  = express.Router();
-const Order   = require('../models/order');
+const express  = require('express');
+const router   = express.Router();
+const mongoose = require('mongoose');
+const Order    = require('../models/order');
 const { protect } = require('../middleware/authMiddleware');
 
 const KHALTI_SECRET_KEY  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
@@ -122,11 +123,11 @@ router.post('/verify', async (req, res) => {
 
         // Find the order by pidx or orderId
         let order;
-        if (orderId) {
-            order = await Order.findById(orderId);
+        if (orderId && mongoose.Types.ObjectId.isValid(orderId)) {
+            order = await Order.findById(orderId).populate('user', 'name email');
         }
         if (!order) {
-            order = await Order.findOne({ khaltiPidx: pidx });
+            order = await Order.findOne({ khaltiPidx: pidx }).populate('user', 'name email');
         }
 
         // Process based on Khalti status
@@ -148,6 +149,7 @@ router.post('/verify', async (req, res) => {
                 amount:        lookupData.total_amount,
                 order: order ? {
                     _id:                 order._id,
+                    user:                order.user ? { name: order.user.name, email: order.user.email } : null,
                     orderItems:          order.orderItems,
                     shippingAddress:     order.shippingAddress,
                     totalPrice:          order.totalPrice,
@@ -227,7 +229,10 @@ router.post('/verify', async (req, res) => {
 // Returns receipt data for a confirmed Khalti order (e.g. for re-rendering receipt or printing)
 router.get('/receipt/:orderId', async (req, res) => {
     try {
-        const order = await Order.findById(req.params.orderId);
+        if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
+            return res.status(400).json({ success: false, message: 'Invalid order ID' });
+        }
+        const order = await Order.findById(req.params.orderId).populate('user', 'name email');
         if (!order) {
             return res.status(404).json({ success: false, message: 'Order not found' });
         }
@@ -236,6 +241,7 @@ router.get('/receipt/:orderId', async (req, res) => {
             success: true,
             order: {
                 _id:                 order._id,
+                user:                order.user ? { name: order.user.name, email: order.user.email } : null,
                 orderItems:          order.orderItems,
                 shippingAddress:     order.shippingAddress,
                 totalPrice:          order.totalPrice,

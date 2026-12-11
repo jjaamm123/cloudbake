@@ -33,18 +33,14 @@
                 <span>CloudBake</span>
             </a>
             <ul class="nav-menu">
-                <li><a href="index.html#home">Home</a></li>
-                <li><a href="index.html#menu">Menu</a></li>
-                <li><a href="index.html#custom">Create</a></li>
-                <li><a href="index.html#reviews">Reviews</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="menu.html">Menu</a></li>
+                <li><a href="custom-maker.html">Custom Cake</a></li>
+                <li><a href="account.html?tab=orders">Orders</a></li>
                 <li><a href="contact.html">Contact</a></li>
-                
             </ul>
             <div class="nav-icons">
-                <a href="#" class="cart-btn">
-                    <i class="fas fa-shopping-bag"></i>
-                    <span class="cart-count">0</span>
-                </a>
+                <div class="nav-auth" id="nav-auth-container"></div>
                 <div class="hamburger" id="hamburger">
                     <span></span>
                     <span></span>
@@ -54,7 +50,7 @@
         </div>
     </nav>
 
-    <section class="login-portal">
+    <section class="login-portal" style="padding-top: 100px;">
         <div class="login-container">
             <div class="login-welcome">
                 <div class="welcome-content">
@@ -77,18 +73,12 @@
                             </div>
                         </div>
                         <div class="feature">
-                            <i class="fas fa-gift"></i>
+                            <i class="fas fa-history"></i>
                             <div>
-                                <h3>Exclusive Offers</h3>
-                                <p>Members-only discounts</p>
+                                <h3>Order Tracking &amp; History</h3>
+                                <p>Track active orders in real time</p>
                             </div>
                         </div>
-                    </div>
-                    
-                    <div class="wholesale-cta">
-                        <h3><i class="fas fa-store"></i> Wholesale Business?</h3>
-                        <p>Get access to bulk pricing and monthly subscriptions</p>
-                        <a href="register.html?type=wholesale" class="wholesale-btn">Apply for Wholesale</a>
                     </div>
                 </div>
             </div>
@@ -126,7 +116,6 @@
                                 <input type="checkbox" id="remember">
                                 <span>Remember me</span>
                             </label>
-                            <a href="#" class="forgot-password">Forgot password?</a>
                         </div>
 
                         <button type="submit" class="btn-login">
@@ -134,21 +123,8 @@
                             <div class="btn-spinner"></div>
                         </button>
 
-                        <div class="social-login">
-                            <p>Or continue with</p>
-                            <div class="social-buttons">
-                                <button type="button" class="social-btn google">
-                                    <i class="fab fa-google"></i> Google
-                                </button>
-                                <button type="button" class="social-btn facebook">
-                                    <i class="fab fa-facebook-f"></i> Facebook
-                                </button>
-                            </div>
-                        </div>
-
                         <div class="form-footer">
                             <p>Don't have an account? <a href="register.html" class="register-link">Create one now</a></p>
-                            <p>By signing in, you agree to our <a href="#">Terms</a> and <a href="#">Privacy Policy</a></p>
                         </div>
                     </form>
                 </div>

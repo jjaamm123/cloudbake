@@ -38,10 +38,10 @@
                 <span>CloudBake</span>
             </a>
             <ul class="nav-menu">
-                <li><a href="index.html#home">Home</a></li>
-                <li><a href="index.html#menu">Menu</a></li>
-                <li><a href="index.html#custom">Create</a></li>
-                <li><a href="index.html#reviews">Reviews</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="menu.html">Menu</a></li>
+                <li><a href="custom-maker.html">Custom Cake</a></li>
+                <li><a href="account.html?tab=orders">Orders</a></li>
                 <li><a href="contact.html" class="active">Contact</a></li>
             </ul>
             <div class="nav-icons">
@@ -49,6 +49,7 @@
                     <i class="fas fa-shopping-bag"></i>
                     <span class="cart-count">0</span>
                 </a>
+                <div class="nav-auth" id="nav-auth-container"></div>
                 <div class="hamburger" id="hamburger">
                     <span></span>
                     <span></span>
@@ -63,7 +64,7 @@
         <div class="container">
             <div class="contact-hero-content">
                 <h1 class="contact-hero-title">Get in <span class="highlight">Touch</span></h1>
-                <p class="contact-hero-subtitle">Have questions, special requests, or feedback? We'd love to hear from you!</p>
+                <p class="contact-hero-subtitle">Questions, feedback, or bulk order inquiries? Send us a message and our team will reply directly.</p>
             </div>
         </div>
     </section>
@@ -100,6 +101,7 @@
                             <select id="subject" name="subject" required>
                                 <option value="" disabled selected>Select a topic</option>
                                 <option value="general">General Inquiry</option>
+                                <option value="bulk">Bulk / Wholesale Inquiry</option>
                                 <option value="order">Order Questions</option>
                                 <option value="custom">Custom Cake Request</option>
                                 <option value="delivery">Delivery Information</option>
@@ -110,12 +112,7 @@
                         
                         <div class="form-group">
                             <label for="message">Message *</label>
-                            <textarea id="message" name="message" rows="6" placeholder="Tell us how we can help you..." required></textarea>
-                        </div>
-                        
-                        <div class="form-group checkbox-group">
-                            <input type="checkbox" id="newsletter" name="newsletter">
-                            <label for="newsletter">Subscribe to our newsletter for exclusive offers and new pastry announcements</label>
+                            <textarea id="message" name="message" rows="6" placeholder="Tell us how we can help you (for bulk orders, include item quantities and preferred date)..." required></textarea>
                         </div>
                         
                         <button type="submit" class="btn btn-primary btn-large btn-block">
@@ -136,8 +133,8 @@
                             </div>
                             <div class="info-content">
                                 <h3>Our Cloud Kitchen</h3>
-                                <p>123 Pastry Lane, Suite 100<br>Cloud City, CC 90210</p>
-                                <p><em>Note: We are a cloud kitchen with delivery-only service. No physical storefront.</em></p>
+                                <p>Kathmandu Valley, Nepal</p>
+                                <p><em>Delivery-only cloud kitchen (no physical storefront).</em></p>
                             </div>
                         </div>
                         
@@ -148,7 +145,6 @@
                             <div class="info-content">
                                 <h3>Email Us</h3>
                                 <p><a href="mailto:hello@cloudbake.com">hello@cloudbake.com</a></p>
-                                <p><a href="mailto:orders@cloudbake.com">orders@cloudbake.com</a></p>
                             </div>
                         </div>
                         
@@ -158,9 +154,8 @@
                             </div>
                             <div class="info-content">
                                 <h3>Call Us</h3>
-                                <p><a href="tel:+97715551232253">(977) 98412345678</a></p>
-                                <p>Monday - Friday: 8am - 8pm</p>
-                                <p>Weekends: 9am - 6pm</p>
+                                <p><a href="tel:+9779841234567">+977-9841234567</a></p>
+                                <p>Daily: 9:00 AM - 8:00 PM</p>
                             </div>
                         </div>
                         
@@ -171,88 +166,16 @@
                             <div class="info-content">
                                 <h3>Delivery Info</h3>
                                 <p>We deliver within Kathmandu Valley</p>
-                                <p>Delivery hours: 10am - 8pm daily</p>
-                                <p>Free delivery on orders over Rs2000</p>
+                                <p>Delivery hours: 10:00 AM - 8:00 PM daily</p>
+                                <p>Flat NPR 100 delivery fee</p>
                             </div>
                         </div>
                     </div>
-                    
-                    <div class="social-section">
-                        <h3>Connect With Us</h3>
-                        <p>Follow us on social media for daily pastry updates and behind-the-scenes content!</p>
-                        <div class="social-links">
-                            <a href="https://instagram.com/" target="_blank" class="social-btn instagram">
-                                <i class="fab fa-instagram"></i> Instagram
-                            </a>
-                            <a href="https://tiktok.com/" target="_blank" class="social-btn tiktok">
-                                <i class="fab fa-tiktok"></i> TikTok
-                            </a>
-                            <a href="https://twitter.com/" target="_blank" class="social-btn twitter">
-                                <i class="fab fa-twitter"></i> Twitter
-                            </a>
-                            <a href="https://facebook.com/" target="_blank" class="social-btn facebook">
-                                <i class="fab fa-facebook"></i> Facebook
-                            </a>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- FAQ Section -->
-    <section class="faq-section">
-        <div class="container">
-            <div class="section-header">
-                <h2 class="section-title">Frequently Asked Questions</h2>
-                <p class="section-subtitle">Quick answers to common questions</p>
-            </div>
-            
-            <div class="faq-grid">
-                <div class="faq-item">
-                    <div class="faq-question">
-                        <h3>Do you have a physical store I can visit?</h3>
-                        <i class="fas fa-chevron-down"></i>
-                    </div>
-                    <div class="faq-answer">
-                        <p>No, CloudBake operates as a cloud kitchen which means we don't have a physical storefront. This allows us to focus all our resources on creating the best possible pastries and delivering them fresh to your door!</p>
-                    </div>
-                </div>
-                
-                <div class="faq-item">
-                    <div class="faq-question">
-                        <h3>How far in advance should I order custom cakes?</h3>
-                        <i class="fas fa-chevron-down"></i>
-                    </div>
-                    <div class="faq-answer">
-                        <p>We recommend ordering custom cakes at least 72 hours in advance. For complex designs or large orders, please give us 5-7 days notice to ensure we can create your perfect cake.</p>
-                    </div>
-                </div>
-                
-                <div class="faq-item">
-                    <div class="faq-question">
-                        <h3>What are your delivery hours and fees?</h3>
-                        <i class="fas fa-chevron-down"></i>
-                    </div>
-                    <div class="faq-answer">
-                        <p>We deliver daily from 10am to 8pm. Delivery is free for orders over NPR 5,400. For orders under NPR 5,400, there's a NPR 100 delivery fee. You can track your order in real-time once it's out for delivery.</p>
-                    </div>
-                </div>
-                
-                <div class="faq-item">
-                    <div class="faq-question">
-                        <h3>Do you offer gluten-free or vegan options?</h3>
-                        <i class="fas fa-chevron-down"></i>
-                    </div>
-                    <div class="faq-answer">
-                        <p>Yes! We have a variety of gluten-free and vegan options. When ordering through our Custom Cake Maker or in the special instructions, just let us know about your dietary requirements and we'll accommodate them.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Same Footer as index.html -->
     <footer class="footer">
         <div class="container">
             <div class="footer-content">
@@ -261,31 +184,25 @@
                         <i class="fas fa-cloud"></i>
                         <span>CloudBake</span>
                     </div>
-                    <p>Artisanal baked goods from our kitchen to your home.</p>
-                    <div class="social-links">
-                        <a href="https://instagram.com/" target="_blank"><i class="fab fa-instagram"></i></a>
-                        <a href="https://tiktok.com/" target="_blank"><i class="fab fa-tiktok"></i></a>
-                        <a href="https://twitter.com/" target="_blank"><i class="fab fa-twitter"></i></a>
-                    </div>
+                    <p>Artisanal baked goods crafted in our cloud kitchen and delivered fresh in Kathmandu Valley.</p>
                 </div>
                 <div class="footer-links">
                     <h4>Quick Links</h4>
-                    <a href="index.html#home">Home</a>
-                    <a href="index.html#menu">Menu</a>
-                    <a href="index.html#custom">Create</a>
-                    <a href="index.html#reviews">Reviews</a>
-                    <a href="contact.html">Contact</a>
+                    <a href="index.html">Home</a>
+                    <a href="menu.html">Menu</a>
+                    <a href="custom-maker.html">Custom Cake</a>
+                    <a href="account.html?tab=orders">My Orders</a>
+                    <a href="contact.html">Contact &amp; Bulk Inquiry</a>
+                    <a href="login.html">Login</a>
                 </div>
                 <div class="footer-contact">
                     <h4>Contact</h4>
                     <p><i class="fas fa-envelope"></i> hello@cloudbake.com</p>
-                    <p><i class="fas fa-phone"></i> (555) 123-BAKE</p>
-                    <p><i class="fas fa-map-marker-alt"></i> Cloud Kitchen Network</p>
+                    <p><i class="fas fa-map-marker-alt"></i> Kathmandu Valley, Nepal</p>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; 2023 CloudBake. All rights reserved.</p>
-                <p>Student Project | Academic Use</p>
+                <p>&copy; 2026 CloudBake. All rights reserved.</p>
             </div>
         </div>
     </footer>

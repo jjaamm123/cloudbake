@@ -282,111 +282,50 @@ class ShoppingCart {
         return this.menuCache || [];
     }
 
-    // ── Dynamic recommendation algorithm based on cart contents ──
+    // ── Dynamic recommendation algorithm from backend (Best Sellers for new users, Past Orders for repeat customers) ──
     async getRecommendations() {
-        const products = await this.fetchMenu();
-        if (!products || products.length === 0) return [];
+        try {
+            const token = localStorage.getItem('cloudbakes_token');
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const cartNames = new Set(this.cart.map(i => i.name.toLowerCase().trim()));
-        const cartIds   = new Set(this.cart.map(i => i.id));
+            const cartIds = this.cart.map(i => i.id).filter(Boolean);
+            const params = new URLSearchParams({ limit: '6' });
+            if (cartIds.length > 0) {
+                params.set('excludeIds', cartIds.join(','));
+                params.set('cartIds', cartIds.join(','));
+            }
 
-        // 1. Identify categories and items currently in cart
-        const cartCategories = new Map();
-        for (const cartItem of this.cart) {
-            const matched = products.find(p => 
-                p._id === cartItem.id || 
-                p.name.toLowerCase().trim() === cartItem.name.toLowerCase().trim()
+            const res = await fetch(`/api/products/recommendations/personalized?${params.toString()}`, { headers });
+            if (!res.ok) return { personalized: false, items: [] };
+            const data = await res.json();
+
+            const cartCleanNames = new Set(
+                this.cart.map(i => String(i.name || '').replace(/\s*\((piece|whole)\)\s*$/i, '').trim().toLowerCase())
             );
-            if (matched) {
-                const count = cartCategories.get(matched.category) || 0;
-                cartCategories.set(matched.category, count + 1);
-            }
+            const cartIdSet = new Set(cartIds);
+
+            const items = (data.recommendations || [])
+                .filter(p => !cartIdSet.has(p._id) && !cartCleanNames.has(String(p.name || '').trim().toLowerCase()))
+                .map(p => {
+                    const variant = p.defaultVariant || (p.sellAsPiece && p.pieceStock > 0 ? 'piece' : p.sellAsWhole && p.wholeStock > 0 ? 'whole' : '');
+                    const priceNum = p.defaultPrice ?? (variant === 'piece' ? p.piecePrice : variant === 'whole' ? p.wholePrice : p.price) ?? 0;
+                    return {
+                        id:       p._id,
+                        name:     p.name,
+                        price:    `Rs ${priceNum}`,
+                        variant:  variant,
+                        image:    p.image || 'img/donut-1-svgrepo-com.svg',
+                        tag:      p.affinityTag || (data.personalized ? 'For You' : 'Best Seller'),
+                        category: p.category
+                    };
+                });
+
+            return { personalized: Boolean(data.personalized), items };
+        } catch (e) {
+            console.error('Error fetching cart recommendations:', e);
+            return { personalized: false, items: [] };
         }
-
-        // 2. Filter available products not already in the cart
-        const candidateProducts = products.filter(p => {
-            if (p.isAvailable === false) return false;
-            // Check stock
-            const totalStock = (p.stock || 0) + (p.pieceStock || 0) + (p.wholeStock || 0);
-            if (totalStock <= 0 && p.stock !== undefined) return false;
-
-            const nameClean = p.name.toLowerCase().trim();
-            if (cartNames.has(nameClean)) return false;
-            if (cartIds.has(p._id)) return false;
-
-            return true;
-        });
-
-        // 3. Define complementary pairings in bakery
-        // E.g., Cakes pair wonderfully with Pastries and Breads; Pastries pair with Donuts
-        const complementaryMap = {
-            'Cakes': ['Pastries', 'Donuts', 'Seasonal'],
-            'Pastries': ['Cakes', 'Donuts', 'Breads'],
-            'Donuts': ['Pastries', 'Breads', 'Cakes'],
-            'Breads': ['Pastries', 'Cakes', 'Seasonal'],
-            'Seasonal': ['Cakes', 'Pastries']
-        };
-
-        // 4. Score each candidate
-        const scored = candidateProducts.map(p => {
-            let score = 0;
-
-            // Base score from rating (ratings typically 4.0 - 5.0)
-            score += (p.rating || 4.5) * 2;
-
-            // Special badge boost
-            if (p.isSpecial) score += 3;
-
-            // If cart is not empty, evaluate affinity and complementary pairing
-            if (cartCategories.size > 0) {
-                // If same category as something in cart: boost affinity
-                if (cartCategories.has(p.category)) {
-                    score += 5;
-                }
-
-                // If complementary category to cart contents: boost pairing
-                for (const [inCartCat] of cartCategories.entries()) {
-                    const complements = complementaryMap[inCartCat] || [];
-                    if (complements.includes(p.category)) {
-                        score += 4;
-                    }
-                }
-            } else {
-                // When cart is empty, prefer bestsellers / specials
-                score += 2;
-            }
-
-            return { product: p, score };
-        });
-
-        // Sort descending by score
-        scored.sort((a, b) => b.score - a.score);
-
-        // Format top recommendations
-        return scored.slice(0, 6).map(item => {
-            const p = item.product;
-            let displayPrice = `Rs ${p.price || 0}`;
-            if (p.sellAsPiece && p.piecePrice) {
-                displayPrice = `Rs ${p.piecePrice}`;
-            } else if (p.sellAsWhole && p.wholePrice) {
-                displayPrice = `Rs ${p.wholePrice}`;
-            }
-
-            let tag = '';
-            if (p.isSpecial) tag = 'Chef Special';
-            else if (cartCategories.has(p.category)) tag = 'Pairs Well';
-            else if (p.rating >= 4.8) tag = 'Popular';
-            else tag = p.category || 'Fresh';
-
-            return {
-                id:       p._id,
-                name:     p.name,
-                price:    displayPrice,
-                image:    p.image || 'img/donut-1-svgrepo-com.svg',
-                tag:      tag,
-                category: p.category
-            };
-        });
     }
 
     async renderRecommendations() {
@@ -400,8 +339,8 @@ class ShoppingCart {
         const cartBody = document.getElementById('cart-body-inner') || document.querySelector('.cart-body');
         if (!cartBody) return;
 
-        // Fetch dynamic recommendations strictly from our actual menu
-        const recs = await this.getRecommendations();
+        // Fetch dynamic recommendations from backend algorithm
+        const { personalized, items: recs } = await this.getRecommendations();
 
         // If another render was triggered while fetching, abort this stale render
         if (currentSeq !== this._recRenderSeq) {
@@ -420,7 +359,7 @@ class ShoppingCart {
         wrapper.innerHTML = `
             <div class="cart-rec-header">
                 <span class="cart-rec-title">
-                    <i class="fas fa-sparkles"></i> Recommended for You
+                    <i class="fas fa-sparkles"></i> ${personalized ? 'Based on Your Orders' : 'Popular Best Sellers'}
                 </span>
             </div>
             <div class="cart-rec-scroll">
@@ -439,6 +378,7 @@ class ShoppingCart {
                                 data-rec-id="${item.id}"
                                 data-rec-name="${item.name}"
                                 data-rec-price="${item.price}"
+                                data-rec-variant="${item.variant || ''}"
                                 data-rec-image="${item.image}"
                                 title="Add to cart">
                             <i class="fas fa-plus"></i>
@@ -453,12 +393,15 @@ class ShoppingCart {
         wrapper.querySelectorAll('.cart-rec-add-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const b = e.currentTarget;
+                const variant = b.dataset.recVariant || '';
+                const label = variant === 'piece' ? ' (Piece)' : variant === 'whole' ? ' (Whole)' : '';
                 this.addItem({
                     id:       b.dataset.recId,
-                    name:     b.dataset.recName,
+                    name:     b.dataset.recName + label,
                     price:    b.dataset.recPrice,
                     image:    b.dataset.recImage,
-                    quantity: 1
+                    quantity: 1,
+                    variant:  variant
                 });
             });
         });

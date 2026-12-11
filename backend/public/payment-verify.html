@@ -663,7 +663,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         const subtotalCalc = items.reduce((sum, it) => sum + (Number(it.price) * Number(it.qty)), 0);
-        const discountVal = Number(order.discount || 0);
+        const deliveryFee = 100;
+        const taxAmount = Math.round(subtotalCalc * 0.13);
+        const discountPct = Number(order.discount || 0);
+        const discountVal = discountPct > 0 ? Math.round((subtotalCalc + deliveryFee + taxAmount) * (discountPct / 100)) : 0;
 
         receiptContainer.innerHTML = `
             <div class="receipt-card">
@@ -724,9 +727,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <div class="party-card">
                             <div class="party-title"><i class="fas fa-store"></i> Merchant Details</div>
                             <div class="party-name">CloudBake Artisanal Bakery</div>
-                            <div class="party-detail"><strong>PAN:</strong> 609823145</div>
-                            <div class="party-detail">New Baneshwor, Kathmandu, Nepal</div>
-                            <div class="party-detail">support@cloudbake.com | +977-9800000000</div>
+                            <div class="party-detail">Kathmandu Valley, Nepal</div>
+                            <div class="party-detail">hello@cloudbake.com | +977-9841234567</div>
                         </div>
                     </div>
 
@@ -754,15 +756,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <span>Subtotal:</span>
                             <span>Rs ${subtotalCalc.toFixed(0)}</span>
                         </div>
-                        ${discountVal > 0 ? `
-                        <div class="summary-row" style="color:#2ed573;">
-                            <span>Promo Discount:</span>
-                            <span>- Rs ${discountVal.toFixed(0)}</span>
-                        </div>` : ''}
                         <div class="summary-row">
                             <span>Delivery Fee:</span>
-                            <span style="color:#2ed573; font-weight:600;">FREE</span>
+                            <span>Rs ${deliveryFee}</span>
                         </div>
+                        <div class="summary-row">
+                            <span>Tax (13%):</span>
+                            <span>Rs ${taxAmount}</span>
+                        </div>
+                        ${discountVal > 0 ? `
+                        <div class="summary-row" style="color:#2ed573;">
+                            <span>Promo Discount (${discountPct}%):</span>
+                            <span>- Rs ${discountVal}</span>
+                        </div>` : ''}
                         <div class="summary-row total-row">
                             <span>Total Paid:</span>
                             <span>NPR ${totalPaidNPR}</span>
@@ -780,7 +786,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <button class="btn btn-khalti" onclick="window.print()">
                             <i class="fas fa-print"></i> Print / Save Receipt
                         </button>
-                        <a href="account.html" class="btn btn-primary">
+                        <a href="account.html?tab=orders" class="btn btn-primary">
                             <i class="fas fa-shopping-bag"></i> View Order History
                         </a>
                         <a href="menu.html" class="btn btn-secondary">
@@ -801,7 +807,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const headers = {};
             if (token) headers['Authorization'] = `Bearer ${token}`;
 
-            const res = await fetch('/api/products/recommendations/personalized', { headers });
+            const res = await fetch('/api/products/recommendations/personalized?limit=4', { headers });
             const data = await res.json();
 
             if (data.success && data.recommendations && data.recommendations.length > 0) {
@@ -810,7 +816,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 // Display up to 4 recommendations
                 data.recommendations.slice(0, 4).forEach(item => {
-                    const price = item.piecePrice || item.price || 150;
+                    const variant = item.defaultVariant || (item.sellAsPiece && item.pieceStock > 0 ? 'piece' : item.sellAsWhole && item.wholeStock > 0 ? 'whole' : '');
+                    const price = item.defaultPrice ?? (variant === 'piece' ? item.piecePrice : variant === 'whole' ? item.wholePrice : item.price) ?? 150;
+                    const label = variant === 'piece' ? ' (Piece)' : variant === 'whole' ? ' (Whole)' : '';
                     const card = document.createElement('div');
                     card.className = 'rec-card';
                     card.innerHTML = `
@@ -836,11 +844,11 @@ document.addEventListener('DOMContentLoaded', async () => {
                         if (window.cartSystem) {
                             window.cartSystem.addItem({
                                 id: item._id,
-                                name: item.name,
+                                name: item.name + label,
                                 image: item.image,
                                 price: `Rs ${price}`,
                                 quantity: 1,
-                                variant: item.sellAsPiece ? 'piece' : ''
+                                variant: variant
                             });
                             btn.innerHTML = '<i class="fas fa-check"></i> Added';
                             btn.style.background = '#2ed573';

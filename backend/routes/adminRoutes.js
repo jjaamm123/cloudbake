@@ -8,8 +8,6 @@ const {
     deleteMenuItem, 
     getContactQueries,
     replyToMessage,
-    getWholesaleApps,
-    approveWholesale,
     createPromo,
     getAllPromos,
     togglePromo,
@@ -24,10 +22,6 @@ const {
 
 // ─── Analytics ───────────────────────────────────────────────
 router.get('/analytics', getAnalytics);
-
-// ─── Wholesale ───────────────────────────────────────────────
-router.get('/wholesale', getWholesaleApps);
-router.put('/wholesale/:id/approve', approveWholesale);
 
 // ─── Gallery Upload ──────────────────────────────────────────
 router.post('/gallery', upload.single('image'), (req, res) => {

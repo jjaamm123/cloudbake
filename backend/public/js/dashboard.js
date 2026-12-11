@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   || {};
 
     if (!token) {
+        localStorage.setItem('redirectAfterLogin', 'dashboard.html');
         alert('Please log in to view your dashboard.');
         window.location.href = 'login.html';
         return;
@@ -294,7 +295,7 @@ const TIERS = {
         next:       'Silver',
         threshold:  500,
         prev:       0,
-        perks:      ['Free delivery over NPR 500', 'Birthday bonus 50 pts']
+        perks:      ['Earn 1 pt per NPR 10 spent', 'Live order status tracking']
     },
     silver: {
         label:      'Silver Member',
@@ -304,17 +305,27 @@ const TIERS = {
         next:       'Gold',
         threshold:  1500,
         prev:       500,
-        perks:      ['Free delivery on all orders', '5% off every order', 'Birthday bonus 150 pts']
+        perks:      ['Earn 1 pt per NPR 10 spent', 'Silver member status', 'Live order status tracking']
     },
     gold: {
         label:      'Gold Member',
         icon:       'fas fa-crown',
         color:      '#ffd700',
         textColor:  '#333',
+        next:       'Platinum',
+        threshold:  3000,
+        prev:       1500,
+        perks:      ['Earn 1 pt per NPR 10 spent', 'Gold member status', 'Live order status tracking']
+    },
+    platinum: {
+        label:      'Platinum Member',
+        icon:       'fas fa-gem',
+        color:      '#6366f1',
+        textColor:  'white',
         next:       null,
         threshold:  null,
-        prev:       1500,
-        perks:      ['Always free delivery', '10% off every order', 'Exclusive gifts', 'Birthday bonus 300 pts']
+        prev:       3000,
+        perks:      ['Earn 1 pt per NPR 10 spent', 'Top Platinum member status', 'Live order status tracking']
     }
 };
 
@@ -364,7 +375,7 @@ function renderLoyalty({ tier, points, nextTier, pointsNeeded }) {
                 <strong>${Math.max(0, needed)}</strong> more to reach ${tierInfo.next}
                 <span class="loyalty-rate">(1 pt per NPR 10 spent)</span>`;
         } else {
-            text.innerHTML = `<i class="fas fa-star"></i> You've reached Gold — the highest tier! 🎉`;
+            text.innerHTML = `<i class="fas fa-star"></i> You've reached ${tierInfo.label} — the highest tier!`;
         }
     }
 
@@ -381,11 +392,16 @@ function renderLoyaltyFromSpend(orders) {
 
     let tier, points, pointsNeeded, nextTier;
 
-    if (totalSpent >= 15000) {
-        tier = 'gold'; points = 1500; pointsNeeded = 0; nextTier = null;
+    if (totalSpent >= 30000) {
+        tier = 'platinum'; points = Math.floor(totalSpent / 10); pointsNeeded = 0; nextTier = null;
+    } else if (totalSpent >= 15000) {
+        tier = 'gold';
+        points       = Math.floor(totalSpent / 10);
+        pointsNeeded = Math.max(0, 3000 - points);
+        nextTier     = 'platinum';
     } else if (totalSpent >= 5000) {
         tier = 'silver';
-        points       = 500 + Math.floor((totalSpent - 5000) / 10);
+        points       = Math.floor(totalSpent / 10);
         pointsNeeded = Math.max(0, 1500 - points);
         nextTier     = 'gold';
     } else {

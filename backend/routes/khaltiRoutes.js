@@ -10,6 +10,16 @@ const {
     revokeOrderLoyaltyPoints
 } = require('../utils/orderHelpers');
 
+const SANDBOX_KHALTI_KEY = 'Key 05bf95cc57244045b8df5fad06748dab';
+
+function getKhaltiConfig() {
+    return {
+        secretKey: process.env.KHALTI_SECRET_KEY || SANDBOX_KHALTI_KEY,
+        gatewayUrl: process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2',
+        fallbackBase: process.env.FRONTEND_URL || 'http://localhost:5000'
+    };
+}
+
 // Initiate Khalti e-Payment and store pidx on the order
 router.post('/initiate', protect, async (req, res) => {
     const { orderId, orderName, returnUrl, websiteUrl } = req.body;
@@ -45,12 +55,7 @@ router.post('/initiate', protect, async (req, res) => {
             });
         }
 
-        const secretKey = process.env.KHALTI_SECRET_KEY;
-        if (!secretKey) {
-            return res.status(500).json({ success: false, message: 'Khalti payment gateway is not configured on the server.' });
-        }
-        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
-        const fallbackBase = process.env.FRONTEND_URL || 'http://localhost:5000';
+        const { secretKey, gatewayUrl, fallbackBase } = getKhaltiConfig();
 
         const payload = {
             return_url: returnUrl || `${fallbackBase}/payment-verify.html`,
@@ -112,11 +117,7 @@ router.post('/verify', async (req, res) => {
     try {
         await connectDB();
 
-        const secretKey = process.env.KHALTI_SECRET_KEY;
-        if (!secretKey) {
-            return res.status(500).json({ success: false, message: 'Khalti payment gateway is not configured on the server.' });
-        }
-        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
+        const { secretKey, gatewayUrl } = getKhaltiConfig();
 
         const lookupRes = await fetch(`${gatewayUrl}/epayment/lookup/`, {
             method: 'POST',

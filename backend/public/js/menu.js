@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let allProducts = [];
     let aiSearchActive = false; // Track whether AI results are currently displayed
 
-    // ── Utility: debounce ──────────────────────────────────────────────────
+    // Debounce helper
     function debounce(fn, delay) {
         let timer;
         return (...args) => {
@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
     }
 
-    // ── Utility: show toast (reuses existing global if present) ───────────
+    // Toast helper (delegates to global if present)
     function showToast(message, type = 'info') {
         const toast = document.getElementById('toast');
         if (!toast) return;
@@ -24,14 +24,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         setTimeout(() => toast.classList.remove('show'), 4000);
     }
 
-    // ── Utility: reset category filter buttons to "All Items" ────────────
+    // Reset category filter buttons to "All Items"
     function resetCategoryFilter() {
         filterBtns.forEach(b => b.classList.remove('active'));
         const allBtn = document.querySelector('.filter-btn[data-filter="all"]');
         if (allBtn) allBtn.classList.add('active');
     }
 
-    // ── Loading skeleton for AI search state ──────────────────────────────
+    // Loading skeleton for AI search state
     function showAILoadingState() {
         if (!grid) return;
         grid.innerHTML = `
@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (searchInput) searchInput.closest('.search-bar').classList.add('ai-active');
     }
 
-    // ── Clear AI UI state ─────────────────────────────────────────────────
+    // Clear AI UI state
     function clearAIState() {
         if (aiBadge) {
             aiBadge.innerHTML = '';
@@ -82,11 +82,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (searchInput) searchInput.closest('.search-bar').classList.remove('ai-active');
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // FETCH & RENDER
-    // ─────────────────────────────────────────────────────────────────────
+    // Fetch and render
 
-    // ── LocalStorage cache key ─────────────────────────────────────────────
     const MENU_CACHE_KEY = 'cloudbake_menu_v2';
     localStorage.removeItem('cloudbake_menu');
 
@@ -98,7 +95,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     async function loadProducts() {
-        // ── Step 1: Serve cached data instantly (stale-while-revalidate) ──────
+        // Serve cached data immediately if present
         const cached = localStorage.getItem(MENU_CACHE_KEY);
         if (cached) {
             try {
@@ -116,7 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (grid) grid.innerHTML = '<p>Loading our delicious menu...</p>';
         }
 
-        // ── Step 2: Fetch fresh data in the background ─────────────────────────
+        // Fetch fresh data in the background
         try {
             const res = await fetch('/api/products');
             const freshProducts = await res.json();
@@ -157,7 +154,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const hasWhole = item.sellAsWhole && item.wholeStock > 0;
             const hasOptions = hasPiece || hasWhole;
 
-            // ── Determine default variant, price, and stock ───────────────
+            // Determine default variant, price, and stock
             let defaultVariant, defaultPrice, defaultStock;
             if (hasPiece && hasWhole) {
                 defaultVariant = 'piece';
@@ -181,14 +178,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             const isOutOfStock = defaultStock === 0 && !hasOptions;
             const cardOpacity  = isOutOfStock ? '0.6' : '1';
 
-            // ── Stock badge (for legacy single-price items only) ──────────
+            // Stock badge (for single-price items only)
             const stockBadge = (!hasOptions && item.stock > 0)
                 ? `<span class="stock-badge" style="background:#f1c40f;color:#333;padding:3px 10px;border-radius:12px;font-size:12px;display:inline-block;">Only ${item.stock} left!</span>`
                 : (!hasOptions && item.stock === 0)
                     ? `<span class="stock-badge out-of-stock" style="background:#e74c3c;color:white;padding:3px 10px;border-radius:12px;font-size:12px;display:inline-block;">Sold Out</span>`
                     : '';
 
-            // ── Build quantity <option> list ──────────────────────────────
+            // Build quantity options
             const buildQtyOptions = (max) => {
                 if (!max || max <= 0) return '<option value="0" disabled>Out of stock</option>';
                 return Array.from({ length: Math.min(max, 20) }, (_, i) =>
@@ -196,7 +193,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ).join('');
             };
 
-            // ── Variant selector (only shown when both options active) ─────
+            // Variant selector (shown when both options are active)
             const variantSelectHtml = (hasPiece && hasWhole) ? `
                 <select class="variant-select" data-id="${item._id}"
                         data-piece-price="${item.piecePrice}" data-piece-stock="${item.pieceStock}"
@@ -206,19 +203,19 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <option value="whole">🎂 Whole Cake — Rs ${item.wholePrice}</option>
                 </select>` : '';
 
-            // ── Price display ─────────────────────────────────────────────
+            // Price display
             const priceHtml = (hasPiece && hasWhole)
                 ? `<span class="price item-price-display" data-id="${item._id}">Rs ${item.piecePrice}</span>`
                 : `<span class="price">Rs ${defaultPrice}</span>`;
 
-            // ── Quantity selector ─────────────────────────────────────────
+            // Quantity selector
             const qtyHtml = hasOptions ? `
                 <select class="qty-select" data-id="${item._id}"
                         style="width:64px;padding:6px 4px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     ${buildQtyOptions(defaultStock)}
                 </select>` : '';
 
-            // ── Add button ────────────────────────────────────────────────
+            // Add button
             const btnDisabled = (isOutOfStock && !hasOptions) ? 'disabled style="background:#ccc;cursor:not-allowed;"' : '';
             const btnText     = (isOutOfStock && !hasOptions) ? '<i class="fas fa-times"></i> Sold Out' : '<i class="fas fa-plus"></i> Add';
 
@@ -277,22 +274,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </div>
             `;
 
-            // Track browsing history on item click
-            card.addEventListener('click', () => {
-                trackProductView(item._id);
-            });
-
-            // Wire up clicking reviews / rating row to open reviews modal
+            // Wire up review modal trigger
             const ratingRow = card.querySelector('.item-rating-row');
             if (ratingRow) {
                 ratingRow.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    trackProductView(item._id);
                     openReviewsModal(item);
                 });
             }
 
-            // ── Wire up variant dropdown change ───────────────────────────
+            // Wire up variant dropdown change
             const variantSel = card.querySelector('.variant-select');
             const qtySelect  = card.querySelector('.qty-select');
             const priceEl    = card.querySelector('.item-price-display');
@@ -317,7 +308,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
             }
 
-            // ── Wire up Add button ────────────────────────────────────────
+            // Wire up Add button
             addBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (addBtn.disabled) return;
@@ -343,9 +334,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
 
-    // ─────────────────────────────────────────────────────────────────────
-    // AI SEARCH
-    // ─────────────────────────────────────────────────────────────────────
+    // AI Search
 
     async function performAISearch(query) {
         showAILoadingState();
@@ -392,9 +381,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // CLEAR SEARCH
-    // ─────────────────────────────────────────────────────────────────────
+    // Clear search
 
     function clearSearch() {
         if (searchInput) searchInput.value = '';
@@ -404,9 +391,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderProducts(allProducts);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // CATEGORY FILTER (client-side, works on allProducts)
-    // ─────────────────────────────────────────────────────────────────────
+    // Category filter (client-side)
 
     filterBtns.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -426,9 +411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    // ─────────────────────────────────────────────────────────────────────
-    // SEARCH INPUT — debounced, routes to AI or client-side
-    // ─────────────────────────────────────────────────────────────────────
+    // Search input (debounced; routes to AI or client-side)
 
     const debouncedAISearch = debounce(async (query) => {
         if (query.length < 2) {
@@ -460,9 +443,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // CLIENT-SIDE FILTER (used when AI is NOT active)
-    // ─────────────────────────────────────────────────────────────────────
+    // Client-side filter (when AI is inactive)
 
     function filterAndSearchItems(category, searchText) {
         const q = searchText ? searchText.toLowerCase().trim() : '';
@@ -481,9 +462,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderProducts(filtered);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // PRODUCT REVIEWS & RATING MODAL (FEATURE 3)
-    // ─────────────────────────────────────────────────────────────────────
+    // Product reviews & rating modal
 
     function getStarIcons(rating) {
         const r = Math.round((Number(rating) || 0) * 2) / 2;
@@ -498,16 +477,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         }
         return html;
-    }
-
-    function trackProductView(productId) {
-        if (!productId) return;
-        try {
-            let viewed = JSON.parse(localStorage.getItem('cloudbake_viewed_products') || '[]');
-            viewed = viewed.filter(id => id !== productId.toString());
-            viewed.unshift(productId.toString());
-            localStorage.setItem('cloudbake_viewed_products', JSON.stringify(viewed.slice(0, 10)));
-        } catch (e) {}
     }
 
     async function openReviewsModal(item) {
@@ -795,10 +764,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         loadReviewsList(item._id);
     }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // INIT
-    // ─────────────────────────────────────────────────────────────────────
 
     loadProducts();
 });

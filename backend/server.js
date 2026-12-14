@@ -20,7 +20,7 @@ connectDB();
 
 const app = express();
 app.set('trust proxy', 1);
-// FIXED 1: Relaxed Helmet's CSP so it doesn't block Google Fonts and FontAwesome
+// Allow Google Fonts and FontAwesome CDN assets
 app.use(helmet({
     contentSecurityPolicy: false,
 }));
@@ -67,22 +67,19 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Server Error' });
 });
 
-// FIXED 3: Guard the app.listen so it only triggers locally, not on Vercel
+// Skip app.listen in production serverless builds
 const PORT = process.env.PORT || 5000;
 if (process.env.NODE_ENV !== 'production') {
-    app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 
-    // Also listen on port 5500 if free so any Live Server redirect or requests resolve seamlessly
     if (Number(PORT) !== 5500) {
         try {
             const http = require('http');
             const helperServer = http.createServer(app);
             helperServer.listen(5500, () => {
-                console.log(`🌐 Also listening on port 5500 (Live Server compatibility helper)`);
+                console.log('Also listening on port 5500 (Live Server helper)');
             });
-            helperServer.on('error', (err) => {
-                // If 5500 is in use, ignore cleanly
-            });
+            helperServer.on('error', () => {});
         } catch (e) {}
     }
 }

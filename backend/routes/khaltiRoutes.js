@@ -1,65 +1,75 @@
-const express  = require('express');
-const router   = express.Router();
+const express = require('express');
+const router = express.Router();
 const mongoose = require('mongoose');
-const Order    = require('../models/order');
+const Order = require('../models/order');
 const { protect } = require('../middleware/authMiddleware');
+const connectDB = require('../config/db');
+const {
+    restoreOrderStock,
+    awardOrderLoyaltyPoints,
+    revokeOrderLoyaltyPoints
+} = require('../utils/orderHelpers');
 
-const KHALTI_SECRET_KEY  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
-const KHALTI_GATEWAY_URL = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
-const FRONTEND_URL       = process.env.FRONTEND_URL       || 'http://localhost:5000';
-
-// ── POST /api/khalti/initiate ─────────────────────────────────────────
-// Called from checkout.js after the order is created with paymentMethod "Khalti".
-// It initiates a Khalti e-Payment and returns the payment_url to redirect the user.
+// Initiate Khalti e-Payment and store pidx on the order
 router.post('/initiate', protect, async (req, res) => {
-    const { orderId, amount, orderName, returnUrl, websiteUrl } = req.body;
+    const { orderId, orderName, returnUrl, websiteUrl } = req.body;
 
-    if (!orderId || !amount) {
-        return res.status(400).json({ success: false, message: 'orderId and amount are required' });
-    }
-
-    // amount comes in NPR (rupees) — Khalti expects paisa (× 100)
-    const amountInPaisa = Math.round(amount * 100);
-
-    if (amountInPaisa < 1000) {
-        return res.status(400).json({
-            success: false,
-            message: 'Khalti requires a minimum amount of Rs 10 (1000 paisa).'
-        });
+    if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) {
+        return res.status(400).json({ success: false, message: 'Valid orderId is required' });
     }
 
     try {
-        // Look up user info for customer_info
+        await connectDB();
+
         const order = await Order.findById(orderId);
         if (!order) {
             return res.status(404).json({ success: false, message: 'Order not found' });
         }
 
+        if (req.user.role !== 'admin' && (!order.user || order.user.toString() !== req.user._id.toString())) {
+            return res.status(403).json({ success: false, message: 'Not authorized to pay for this order' });
+        }
+        if (order.status === 'Cancelled') {
+            return res.status(400).json({ success: false, message: 'Cannot initiate payment for a cancelled order.' });
+        }
+        if (order.isPaid) {
+            return res.status(400).json({ success: false, message: 'This order is already paid.' });
+        }
+
+        // Khalti expects amount in paisa computed strictly from server order.totalPrice
+        const amountInPaisa = Math.round(Number(order.totalPrice) * 100);
+        if (amountInPaisa < 1000) {
+            return res.status(400).json({
+                success: false,
+                message: 'Khalti requires a minimum amount of Rs 10 (1000 paisa).'
+            });
+        }
+
+        const secretKey = process.env.KHALTI_SECRET_KEY;
+        if (!secretKey) {
+            return res.status(500).json({ success: false, message: 'Khalti payment gateway is not configured on the server.' });
+        }
         const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
-        const secretKey  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
         const fallbackBase = process.env.FRONTEND_URL || 'http://localhost:5000';
 
-        const finalReturnUrl  = returnUrl  || `${fallbackBase}/payment-verify.html`;
-        const finalWebsiteUrl = websiteUrl || fallbackBase;
-
         const payload = {
-            return_url:          finalReturnUrl,
-            website_url:         finalWebsiteUrl,
-            amount:              amountInPaisa,
-            purchase_order_id:   orderId,
-            purchase_order_name: orderName || `CloudBake Order #${String(orderId).slice(-8).toUpperCase()}`,
+            return_url: returnUrl || `${fallbackBase}/payment-verify.html`,
+            website_url: websiteUrl || fallbackBase,
+            amount: amountInPaisa,
+            purchase_order_id: order._id.toString(),
+            purchase_order_name: orderName || `CloudBake Order #${String(order._id).slice(-8).toUpperCase()}`,
             customer_info: {
-                name:  order.shippingAddress?.name  || 'Customer',
-                email: req.user?.email              || '',
-                phone: order.shippingAddress?.phone  || ''
+                name: order.shippingAddress?.name || 'Customer',
+                email: req.user?.email || '',
+                phone: order.shippingAddress?.phone || ''
             }
         };
 
         const khaltiRes = await fetch(`${gatewayUrl}/epayment/initiate/`, {
-            method:  'POST',
+            method: 'POST',
             headers: {
                 'Authorization': secretKey,
-                'Content-Type':  'application/json'
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify(payload)
         });
@@ -70,33 +80,28 @@ router.post('/initiate', protect, async (req, res) => {
             console.error('Khalti initiate error:', khaltiData);
             return res.status(khaltiRes.status).json({
                 success: false,
-                message: 'Failed to initiate Khalti payment',
-                errors:  khaltiData
+                message: khaltiData.detail || khaltiData.message || 'Failed to initiate Khalti payment',
+                error: khaltiData
             });
         }
 
-        // Save the pidx on the order for later verification
         order.khaltiPidx = khaltiData.pidx;
         await order.save();
 
         return res.json({
-            success:     true,
-            pidx:        khaltiData.pidx,
+            success: true,
+            pidx: khaltiData.pidx,
             payment_url: khaltiData.payment_url,
-            expires_at:  khaltiData.expires_at
+            expires_at: khaltiData.expires_at,
+            expires_in: khaltiData.expires_in
         });
-
     } catch (error) {
         console.error('Khalti initiation error:', error);
-        return res.status(500).json({ success: false, message: 'Server error initiating payment' });
+        return res.status(500).json({ success: false, message: 'Server error initiating Khalti payment' });
     }
 });
 
-
-// ── POST /api/khalti/verify ───────────────────────────────────────────
-// Called from payment-verify.html after the user returns from Khalti.
-// Performs the lookup API call to confirm the payment status.
-// Public route (no protect) because Khalti returns external users without bearer token.
+// Verify payment status via Khalti lookup API
 router.post('/verify', async (req, res) => {
     const { pidx, orderId } = req.body;
 
@@ -105,15 +110,19 @@ router.post('/verify', async (req, res) => {
     }
 
     try {
-        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
-        const secretKey  = process.env.KHALTI_SECRET_KEY  || 'Key 05bf95cc57244045b8df5fad06748dab';
+        await connectDB();
 
-        // Call Khalti Lookup API
+        const secretKey = process.env.KHALTI_SECRET_KEY;
+        if (!secretKey) {
+            return res.status(500).json({ success: false, message: 'Khalti payment gateway is not configured on the server.' });
+        }
+        const gatewayUrl = process.env.KHALTI_GATEWAY_URL || 'https://dev.khalti.com/api/v2';
+
         const lookupRes = await fetch(`${gatewayUrl}/epayment/lookup/`, {
-            method:  'POST',
+            method: 'POST',
             headers: {
                 'Authorization': secretKey,
-                'Content-Type':  'application/json'
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({ pidx })
         });
@@ -121,8 +130,7 @@ router.post('/verify', async (req, res) => {
         const lookupData = await lookupRes.json();
         console.log('Khalti lookup response:', lookupData);
 
-        // Find the order by pidx or orderId
-        let order;
+        let order = null;
         if (orderId && mongoose.Types.ObjectId.isValid(orderId)) {
             order = await Order.findById(orderId).populate('user', 'name email');
         }
@@ -130,74 +138,83 @@ router.post('/verify', async (req, res) => {
             order = await Order.findOne({ khaltiPidx: pidx }).populate('user', 'name email');
         }
 
-        // Process based on Khalti status
         if (lookupData.status === 'Completed') {
-            if (order) {
-                order.isPaid              = true;
-                order.paidAt              = order.paidAt || new Date();
+            if (!order) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Order not found for this payment',
+                    khaltiStatus: lookupData.status
+                });
+            }
+
+            const expectedPaisa = Math.round(Number(order.totalPrice) * 100);
+            if (Number(lookupData.total_amount) < expectedPaisa) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Paid amount does not match the order total.'
+                });
+            }
+
+            if (!order.isPaid) {
+                order.isPaid = true;
+                order.paidAt = order.paidAt || new Date();
                 order.khaltiTransactionId = lookupData.transaction_id || order.khaltiTransactionId || '';
-                order.status              = 'Confirmed';
+                if (order.status === 'Processing') {
+                    order.status = 'Confirmed';
+                }
+                await awardOrderLoyaltyPoints(order);
                 await order.save();
             }
 
             return res.json({
-                success:       true,
-                message:       'Payment verified successfully',
-                status:        'Completed',
-                transactionId: lookupData.transaction_id || (order ? order.khaltiTransactionId : ''),
-                orderId:       order ? order._id : (orderId || null),
-                amount:        lookupData.total_amount,
-                order: order ? {
-                    _id:                 order._id,
-                    user:                order.user ? { name: order.user.name, email: order.user.email } : null,
-                    orderItems:          order.orderItems,
-                    shippingAddress:     order.shippingAddress,
-                    totalPrice:          order.totalPrice,
-                    discount:            order.discount || 0,
-                    promoCode:           order.promoCode || '',
-                    paymentMethod:       order.paymentMethod || 'Khalti',
-                    isPaid:              order.isPaid,
-                    paidAt:              order.paidAt,
-                    createdAt:           order.createdAt,
+                success: true,
+                message: 'Payment verified successfully',
+                status: 'Completed',
+                transactionId: lookupData.transaction_id || order.khaltiTransactionId || '',
+                orderId: order._id,
+                amount: lookupData.total_amount,
+                order: {
+                    _id: order._id,
+                    user: order.user ? { name: order.user.name, email: order.user.email } : null,
+                    orderItems: order.orderItems,
+                    shippingAddress: order.shippingAddress,
+                    totalPrice: order.totalPrice,
+                    discount: order.discount || 0,
+                    promoCode: order.promoCode || '',
+                    paymentMethod: order.paymentMethod || 'Khalti',
+                    isPaid: order.isPaid,
+                    paidAt: order.paidAt,
+                    createdAt: order.createdAt,
                     khaltiTransactionId: order.khaltiTransactionId || lookupData.transaction_id || '',
-                    khaltiPidx:          order.khaltiPidx || pidx,
-                    status:              order.status
-                } : null
+                    khaltiPidx: order.khaltiPidx || pidx,
+                    status: order.status
+                }
             });
+        }
 
-        } else if (!order) {
+        if (!order) {
             return res.status(404).json({
                 success: false,
                 message: 'Order not found for this payment',
                 khaltiStatus: lookupData.status
             });
+        }
 
-        } else if (lookupData.status === 'Pending') {
+        if (lookupData.status === 'Pending') {
             return res.json({
                 success: false,
                 message: 'Payment is still pending. Please wait or contact support.',
-                status:  'Pending',
+                status: 'Pending',
                 orderId: order._id
             });
+        }
 
-        } else if (lookupData.status === 'User canceled' || lookupData.status === 'Expired') {
-            // Mark order as cancelled and restore stock
+        if (lookupData.status === 'User canceled' || lookupData.status === 'Expired') {
             if (order.status === 'Processing') {
                 order.status = 'Cancelled';
+                await restoreOrderStock(order);
+                await revokeOrderLoyaltyPoints(order);
                 await order.save();
-
-                // Restore stock
-                const Product = require('../models/product');
-                for (const item of order.orderItems) {
-                    let stockField = 'stock';
-                    if (item.variant === 'piece')      stockField = 'pieceStock';
-                    else if (item.variant === 'whole') stockField = 'wholeStock';
-                    if (item.product) {
-                        await Product.findByIdAndUpdate(item.product, {
-                            $inc: { [stockField]: item.qty }
-                        });
-                    }
-                }
             }
 
             return res.json({
@@ -205,30 +222,26 @@ router.post('/verify', async (req, res) => {
                 message: lookupData.status === 'Expired'
                     ? 'Payment link has expired. Please try again.'
                     : 'Payment was cancelled.',
-                status:  lookupData.status,
-                orderId: order._id
-            });
-
-        } else {
-            // Refunded, Initiated, or unknown status
-            return res.json({
-                success: false,
-                message: `Payment status: ${lookupData.status}. Please contact support.`,
-                status:  lookupData.status,
+                status: lookupData.status,
                 orderId: order._id
             });
         }
 
+        return res.json({
+            success: false,
+            message: `Payment status: ${lookupData.status}. Please contact support.`,
+            status: lookupData.status,
+            orderId: order._id
+        });
     } catch (error) {
         console.error('Khalti verification error:', error);
         return res.status(500).json({ success: false, message: 'Server error verifying payment' });
     }
 });
 
-// ── GET /api/khalti/receipt/:orderId ──────────────────────────────────
-// Returns receipt data for a confirmed Khalti order (e.g. for re-rendering receipt or printing)
-router.get('/receipt/:orderId', async (req, res) => {
+router.get('/receipt/:orderId', protect, async (req, res) => {
     try {
+        await connectDB();
         if (!mongoose.Types.ObjectId.isValid(req.params.orderId)) {
             return res.status(400).json({ success: false, message: 'Invalid order ID' });
         }
@@ -237,23 +250,28 @@ router.get('/receipt/:orderId', async (req, res) => {
             return res.status(404).json({ success: false, message: 'Order not found' });
         }
 
+        const ownerId = order.user && (order.user._id || order.user).toString();
+        if (req.user.role !== 'admin' && ownerId !== req.user._id.toString()) {
+            return res.status(403).json({ success: false, message: 'Not authorized to view this receipt' });
+        }
+
         return res.json({
             success: true,
             order: {
-                _id:                 order._id,
-                user:                order.user ? { name: order.user.name, email: order.user.email } : null,
-                orderItems:          order.orderItems,
-                shippingAddress:     order.shippingAddress,
-                totalPrice:          order.totalPrice,
-                discount:            order.discount || 0,
-                promoCode:           order.promoCode || '',
-                paymentMethod:       order.paymentMethod,
-                isPaid:              order.isPaid,
-                paidAt:              order.paidAt,
-                createdAt:           order.createdAt,
+                _id: order._id,
+                user: order.user ? { name: order.user.name, email: order.user.email } : null,
+                orderItems: order.orderItems,
+                shippingAddress: order.shippingAddress,
+                totalPrice: order.totalPrice,
+                discount: order.discount || 0,
+                promoCode: order.promoCode || '',
+                paymentMethod: order.paymentMethod,
+                isPaid: order.isPaid,
+                paidAt: order.paidAt,
+                createdAt: order.createdAt,
                 khaltiTransactionId: order.khaltiTransactionId,
-                khaltiPidx:          order.khaltiPidx,
-                status:              order.status
+                khaltiPidx: order.khaltiPidx,
+                status: order.status
             }
         });
     } catch (error) {

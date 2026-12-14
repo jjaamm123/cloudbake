@@ -2,8 +2,8 @@ const puppeteer = require('puppeteer-core');
 const fs = require('fs');
 const path = require('path');
 
-const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const ARTIFACT_DIR = 'C:\\Users\\lenovo\\.gemini\\antigravity\\brain\\44a6b030-3385-4570-ab5e-2cd8a47aa9e1';
+const CHROME_PATH = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const ARTIFACT_DIR = process.env.TEST_OUTPUT_DIR || path.join(__dirname, 'test-artifacts');
 const SCREENSHOT_DIR = path.join(ARTIFACT_DIR, 'browser_tests');
 
 if (!fs.existsSync(SCREENSHOT_DIR)) {
@@ -15,7 +15,7 @@ async function sleep(ms) {
 }
 
 async function runTests() {
-    console.log('🚀 Starting live browser test suite with Chrome at:', CHROME_PATH);
+    console.log('Starting live browser test suite with Chrome at:', CHROME_PATH);
     const browser = await puppeteer.launch({
         executablePath: CHROME_PATH,
         headless: 'new',
@@ -28,9 +28,7 @@ async function runTests() {
     const results = [];
 
     try {
-        // ─────────────────────────────────────────────────────────────
         // TEST 1: Register Test Account & Check Profile
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 1: Registering user Alice with saved contact & delivery info ---');
         const aliceEmail = `alice_${Date.now()}@test.com`;
         const alicePass = 'password123';
@@ -79,9 +77,7 @@ async function runTests() {
 
         results.push({ name: 'User Registration & Profile Setup', passed: !!token });
 
-        // ─────────────────────────────────────────────────────────────
         // TEST 2: Dynamic Recommendations in Cart from Real Menu
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 2: Testing Dynamic Cart Recommendations from Actual Menu ---');
         await page.goto('http://localhost:5000/menu.html', { waitUntil: 'networkidle0' });
         await sleep(2000);
@@ -135,9 +131,7 @@ async function runTests() {
             details: `Found ${recData.count} dynamic recommendations strictly from actual menu (e.g. ${recData.cards.map(c => c.name).slice(0, 3).join(', ')}).`
         });
 
-        // ─────────────────────────────────────────────────────────────
         // TEST 3: Account Switching & Cart Isolation
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 3: Testing Account Switching & Cart Isolation ---');
         // Alice currently has items in cart
         const aliceCartCount = await page.evaluate(() => {
@@ -202,9 +196,7 @@ async function runTests() {
             details: `Alice had ${aliceCartCount} items; after logout cart cleared; Bob's cart has ${bobCartCount} items.`
         });
 
-        // ─────────────────────────────────────────────────────────────
         // TEST 4: Checkout Autofill
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 4: Testing Checkout Form Autofill ---');
         // Log back in as Alice
         await page.goto('http://localhost:5000/login.html', { waitUntil: 'networkidle0' });
@@ -253,9 +245,7 @@ async function runTests() {
             details: `Name: "${autofillValues.name}", Email: "${autofillValues.email}", Phone: "${autofillValues.phone}", Address: "${autofillValues.street}", Dynamic Recs: ${autofillValues.recsCount}`
         });
 
-        // ─────────────────────────────────────────────────────────────
         // TEST 5: Place Order, Expandable History, and Cancellation
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 5: Placing Order, Testing Expandable History & Order Cancellation ---');
         // Accept terms and place order
         const termsCheckbox = await page.$('#terms-agree');
@@ -351,9 +341,7 @@ async function runTests() {
             details: `Details expanded: ${expandedInfo.isDetailsNowVisible}, Cancelled status: "${cancelledStatus.statusBadgeText}"`
         });
 
-        // ─────────────────────────────────────────────────────────────
         // TEST 6: Customer Dashboard & Admin Portal Expandable Views
-        // ─────────────────────────────────────────────────────────────
         console.log('\n--- TEST 6: Testing Customer Dashboard & Admin Portal Expandable Views ---');
         // Customer Dashboard
         await page.goto('http://localhost:5000/dashboard.html', { waitUntil: 'networkidle0' });
@@ -375,6 +363,10 @@ async function runTests() {
 
         // Admin Portal
         await page.goto('http://localhost:5000/admin-dashboard.html', { waitUntil: 'networkidle0' });
+        await page.type('#admin-login-email', process.env.ADMIN_EMAIL || 'admin@cloudbake.com');
+        await page.type('#admin-login-password', process.env.ADMIN_PASSWORD || 'admin123');
+        await page.click('#admin-login-btn');
+        await page.waitForFunction(() => document.body.classList.contains('admin-authenticated'));
         await sleep(2000);
 
         const adminOrderInfo = await page.evaluate(() => {
@@ -414,10 +406,10 @@ async function runTests() {
     console.log('========================================');
     let allPassed = true;
     for (const r of results) {
-        const icon = r.passed ? '✅ PASS' : '❌ FAIL';
+        const icon = r.passed ? 'PASS' : 'FAIL';
         console.log(`${icon} | ${r.name}`);
-        if (r.details) console.log(`       └─ ${r.details}`);
-        if (r.error) console.log(`       └─ Error: ${r.error}`);
+        if (r.details) console.log(`       -> ${r.details}`);
+        if (r.error) console.log(`       -> Error: ${r.error}`);
         if (!r.passed) allPassed = false;
     }
     console.log('========================================');

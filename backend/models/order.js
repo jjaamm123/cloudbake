@@ -20,7 +20,6 @@ const shippingAddressSchema = new mongoose.Schema({
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
-    // FIX: Required is now false so guests can complete checkout
     user: {
         type: mongoose.Schema.Types.ObjectId,
         ref:  'User',
@@ -32,6 +31,9 @@ const orderSchema = new mongoose.Schema({
     totalPrice:      { type: Number, required: true, default: 0 },
     isPaid:          { type: Boolean, default: false },
     isDelivered:     { type: Boolean, default: false },
+    pointsAwarded:   { type: Boolean, default: false },
+    pointsAmount:    { type: Number,  default: 0 },
+    stockRestored:   { type: Boolean, default: false },
     status: {
         type:    String,
         default: 'Processing',

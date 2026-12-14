@@ -1,45 +1,43 @@
 const mongoose = require('mongoose');
 
 const customOrderSchema = new mongoose.Schema({
-    // ── Customer Details ────────────────────────────────────────
+    user: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: false
+    },
     customerName:  { type: String, required: true, trim: true },
     email:         { type: String, required: true, trim: true },
     phone:         { type: String, required: true, trim: true },
 
-    // ── Order Mode ──────────────────────────────────────────────
     orderMode: {
         type: String,
         enum: ['regular', 'special', 'unified'],
         default: 'unified'
     },
 
-    // ── Regular Mode Fields ─────────────────────────────────────
-    flavor:          { type: String, default: 'Not specified' }, // base cake flavor
-    size:            { type: String, default: '8"' },            // e.g. "8\"", "10\""
-    layers:          { type: String, default: '2' },             // e.g. "2", "3", "4"
+    flavor:          { type: String, default: 'Not specified' },
+    size:            { type: String, default: '8"' },
+    layers:          { type: String, default: '2' },
     icing:           { type: String, default: 'Not specified' },
-    fillings:        { type: String, default: '' },              // comma-separated
-    extras:          { type: String, default: '' },              // comma-separated
+    fillings:        { type: String, default: '' },
+    extras:          { type: String, default: '' },
 
-    // ── Special Mode Fields ─────────────────────────────────────
     occasion:        { type: String, default: '' },
     tiers:           { type: String, default: '1' },
     eventDate:       { type: String, default: '' },
     guestCount:      { type: String, default: '' },
     colorTheme:      { type: String, default: '' },
     venueType:       { type: String, default: '' },
-    eventDecorations:{ type: String, default: '' },              // comma-separated
+    eventDecorations:{ type: String, default: '' },
 
-    // ── Shared ──────────────────────────────────────────────────
     specialRequest:  { type: String, default: '' },
-    referenceImage:  { type: String, default: '' },              // filename in /uploads
+    referenceImage:  { type: String, default: '' },
 
-    // ── Pricing ─────────────────────────────────────────────────
     basePrice:       { type: Number, default: 0 },
     upgradesTotal:   { type: Number, default: 0 },
     finalPrice:      { type: Number, default: 0 },
 
-    // ── Status ──────────────────────────────────────────────────
     status: {
         type: String,
         default: 'Pending',

@@ -425,9 +425,7 @@
         }
     }
 
-/* ═══════════════════════════════════════════════════════════════
-   AI SEARCH — Loading skeletons, badge, glow
-═══════════════════════════════════════════════════════════════ */
+/* AI Search: Loading skeletons, badge, glow */
 
 /* Search bar glow when AI is active */
 .search-bar.ai-active #menu-search {
@@ -530,7 +528,7 @@
     to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ── Skeleton Loading Cards ───────────────────────────────────── */
+/* Skeleton Loading Cards */
 
 .skeleton-card {
     background: white;
@@ -569,7 +567,7 @@
     100% { background-position: 0%   50%; }
 }
 
-/* ── No-results state ────────────────────────────────────────── */
+/* No-results state */
 
 .no-results {
     grid-column: 1 / -1;

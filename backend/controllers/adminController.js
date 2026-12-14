@@ -1,15 +1,14 @@
 // controllers/adminController.js
+const jwt = require('jsonwebtoken');
 const Product = require('../models/product');
 const Message = require('../models/Message');
 const User    = require('../models/user');
 const Promo   = require('../models/Promo');
 const Order   = require('../models/order');
 const CustomOrder = require('../models/CustomOrder');
-const { sendEnquiryReply, sendPromoBlast } = require('../utils/emailService');
-const { getTierFromPoints } = require('../utils/loyalty');
+const { sendEnquiryReply, sendPromoBlast, sendCustomOrderEmail } = require('../utils/emailService');
+const { applyOrderStatusTransition } = require('../utils/orderHelpers');
 const connectDB = require('../config/db');
-
-// ─── MENU ────────────────────────────────────────────────────
 
 const addMenuItem = async (req, res) => {
     try {
@@ -26,27 +25,15 @@ const addMenuItem = async (req, res) => {
     }
 };
 
-const fs = require('fs');
-const path = require('path');
-
 const updateMenuItem = async (req, res) => {
     try {
         await connectDB();
         const updateData = { ...req.body };
-        
+
         if (req.file) {
             updateData.image = req.file.path;
-            
-            // Delete old image from server (only if it was local)
-            const existingProduct = await Product.findById(req.params.id);
-            if (existingProduct && existingProduct.image && existingProduct.image.startsWith('/uploads/')) {
-                const oldImagePath = path.join(__dirname, '..', 'public', existingProduct.image);
-                if (fs.existsSync(oldImagePath)) {
-                    fs.unlinkSync(oldImagePath);
-                }
-            }
         }
-        
+
         const updatedProduct = await Product.findByIdAndUpdate(
             req.params.id, 
             updateData, 
@@ -68,8 +55,6 @@ const deleteMenuItem = async (req, res) => {
     }
 };
 
-// ─── MESSAGES / ENQUIRIES ────────────────────────────────────
-
 const getContactQueries = async (req, res) => {
     try {
         await connectDB();
@@ -89,7 +74,8 @@ const replyToMessage = async (req, res) => {
         const msg = await Message.findById(req.params.id);
         if (!msg) return res.status(404).json({ success: false, message: 'Message not found' });
 
-        // Always save the reply to DB first (so it's never lost)
+        // Always save the reply and mark as read first
+        msg.isRead    = true;
         msg.replied   = true;
         msg.replyText = replyText;
         await msg.save();
@@ -107,7 +93,7 @@ const replyToMessage = async (req, res) => {
             emailSent = true;
         } catch (emailErr) {
             emailError = emailErr.message || 'Unknown email error';
-            console.error(`⚠️ Reply saved but email failed for message ${req.params.id}:`, emailError);
+            console.error(`Reply saved but email failed for message ${req.params.id}:`, emailError);
         }
 
         res.json({
@@ -123,7 +109,20 @@ const replyToMessage = async (req, res) => {
     }
 };
 
-// ─── PROMOS ──────────────────────────────────────────────────
+const markMessageRead = async (req, res) => {
+    try {
+        await connectDB();
+        const msg = await Message.findByIdAndUpdate(
+            req.params.id,
+            { isRead: true },
+            { new: true }
+        );
+        if (!msg) return res.status(404).json({ success: false, message: 'Message not found' });
+        return res.json({ success: true, data: msg });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
 
 const createPromo = async (req, res) => {
     try {
@@ -204,8 +203,6 @@ const sendPromoBlastToAll = async (req, res) => {
     }
 };
 
-// ─── USERS ───────────────────────────────────────────────────
-
 const getAllUsers = async (req, res) => {
     try {
         await connectDB();
@@ -217,8 +214,6 @@ const getAllUsers = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 };
-
-// ─── ORDERS (Admin) ──────────────────────────────────────────
 
 const getAllOrders = async (req, res) => {
     try {
@@ -239,33 +234,13 @@ const updateOrderStatus = async (req, res) => {
         const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
-        order.status = status;
-
-        if (status === 'Delivered') {
-            order.isDelivered = true;
-            order.deliveredAt = new Date();
-
-            // Award loyalty points when delivered
-            if (order.user) {
-                const user = await User.findById(order.user);
-                if (user) {
-                    const pointsEarned = Math.floor(order.totalPrice / 10);
-                    user.points += pointsEarned;
-                    user.tier = getTierFromPoints(user.points);
-                    await user.save();
-                    console.log(`✅ Awarded ${pointsEarned} points to ${user.email} (${user.points} pts, ${user.tier})`);
-                }
-            }
-        }
-
-        const updated = await order.save();
+        const updated = await applyOrderStatusTransition(order, status);
         res.json({ success: true, data: updated });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        const code = error.statusCode || 500;
+        res.status(code).json({ success: false, message: error.message });
     }
 };
-
-// ─── CUSTOM ORDERS ──────────────────────────────────────────
 
 const getCustomOrders = async (req, res) => {
     try {
@@ -288,8 +263,28 @@ const updateCustomOrderStatus = async (req, res) => {
         const order = await CustomOrder.findById(req.params.id);
         if (!order) return res.status(404).json({ success: false, message: 'Custom order not found' });
 
+        const prevStatus = order.status;
         order.status = status;
         const updated = await order.save();
+
+        if (prevStatus !== status && (status === 'Confirmed' || status === 'Cancelled') && order.email) {
+            sendCustomOrderEmail({
+                to: order.email,
+                customerName: order.customerName,
+                orderId: order._id,
+                flavor: order.flavor,
+                size: order.size,
+                layers: order.layers,
+                tiers: order.tiers,
+                icing: order.icing,
+                fillings: order.fillings,
+                extras: order.extras,
+                finalPrice: order.finalPrice,
+                status: order.status,
+                isStatusUpdate: true
+            }).catch(err => console.error('Custom order status email failed:', err));
+        }
+
         res.json({ success: true, data: updated });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -327,7 +322,64 @@ const getAnalytics = async (req, res) => {
     }
 };
 
+const adminLogin = async (req, res) => {
+    try {
+        await connectDB();
+        const { email, password } = req.body || {};
+
+        if (!email || !password) {
+            return res.status(400).json({ success: false, message: 'Email and password are required' });
+        }
+
+        const trimmedEmail = String(email).trim();
+        const user = await User.findOne({ email: trimmedEmail.toLowerCase() })
+            || await User.findOne({ email: trimmedEmail });
+
+        if (!user || !(await user.matchPassword(password))) {
+            return res.status(401).json({ success: false, message: 'Invalid email or password' });
+        }
+
+        if (user.role !== 'admin') {
+            return res.status(403).json({ success: false, message: 'Access denied. Admin account required.' });
+        }
+
+        const token = jwt.sign(
+            { id: user._id },
+            process.env.JWT_SECRET || 'fallback_secret',
+            { expiresIn: '1d' }
+        );
+
+        return res.json({
+            success: true,
+            token,
+            user: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message || 'Server error' });
+    }
+};
+
+const getAdminProfile = async (req, res) => {
+    return res.json({
+        success: true,
+        user: {
+            _id: req.user._id,
+            name: req.user.name,
+            email: req.user.email,
+            role: req.user.role
+        }
+    });
+};
+
 module.exports = {
+    // Auth
+    adminLogin,
+    getAdminProfile,
     // Analytics
     getAnalytics,
     // Menu
@@ -337,6 +389,7 @@ module.exports = {
     // Messages
     getContactQueries,
     replyToMessage,
+    markMessageRead,
     // Promos
     createPromo,
     getAllPromos,

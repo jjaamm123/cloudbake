@@ -1,15 +1,11 @@
-/* ============================================================
-   CONTAINER
-============================================================ */
+/* Container */
 .container {
     max-width: 1200px;
     margin: 0 auto;
     padding: 0 20px;
 }
 
-/* ============================================================
-   OPTION IMAGE FIX (height/visibility without breaking step show/hide)
-============================================================ */
+/* Option image display */
 .option-image {
     display: block;
     height: 100%;
@@ -30,9 +26,7 @@
     margin-bottom: 2rem;
 }
 
-/* ============================================================
-   NAVBAR
-============================================================ */
+/* Navbar */
 .navbar .nav-container {
     display: flex;
     justify-content: space-between;
@@ -45,9 +39,7 @@
     margin-top: 100px;
 }
 
-/* ============================================================
-   PROGRESS STEPS (kept from original)
-============================================================ */
+/* Progress steps */
 .custom-progress {
     display: flex;
     align-items: center;
@@ -103,9 +95,7 @@
     gap: 1rem;
 }
 
-/* ============================================================
-   PROGRESS BAR (inline, inside options panel)
-============================================================ */
+/* Inline progress bar */
 .custom-progress-bar {
     display: flex;
     align-items: center;
@@ -126,9 +116,7 @@
     width: 40px;
 }
 
-/* ============================================================
-   CUSTOM MAKER PAGE
-============================================================ */
+/* Custom Maker Page */
 .custom-maker-page {
     padding: 2rem 0;
     background: var(--light-bg);
@@ -158,9 +146,7 @@
     font-size: 1.3rem;
 }
 
-/* ============================================================
-   LAYOUT
-============================================================ */
+/* Layout */
 .custom-maker-content {
     display: grid;
     grid-template-columns: 2fr 1fr;
@@ -169,9 +155,7 @@
     margin: 0 auto;
 }
 
-/* ============================================================
-   OPTIONS PANEL
-============================================================ */
+/* Options Panel */
 .custom-options {
     background: white;
     border-radius: 15px;
@@ -208,9 +192,7 @@
     margin-bottom: 2rem;
 }
 
-/* ============================================================
-   OPTION CARDS
-============================================================ */
+/* Option Cards */
 .option-card {
     border: 2px solid var(--border-color);
     border-radius: 15px;
@@ -344,9 +326,7 @@
     background: #44c554;
 }
 
-/* ============================================================
-   SIZE / LAYER OPTIONS
-============================================================ */
+/* Size / Layer Options */
 .size-options,
 .layer-options {
     margin-bottom: 2rem;
@@ -391,9 +371,7 @@
     color: white;
 }
 
-/* ============================================================
-   SPECIAL REQUESTS / IMAGE UPLOAD (shared)
-============================================================ */
+/* Special Requests & Image Upload */
 .special-requests {
     margin-bottom: 2rem;
 }
@@ -500,9 +478,7 @@
     justify-content: center;
 }
 
-/* ============================================================
-   STEP NAVIGATION
-============================================================ */
+/* Step Navigation */
 .step-navigation {
     display: flex;
     justify-content: space-between;
@@ -511,9 +487,7 @@
     border-top: 1px solid var(--border-color);
 }
 
-/* ============================================================
-   SUMMARY SIDEBAR
-============================================================ */
+/* Summary Sidebar */
 .custom-summary {
     background: white;
     border-radius: 15px;
@@ -659,9 +633,7 @@
     line-height: 1.4;
 }
 
-/* ============================================================
-   MODAL
-============================================================ */
+/* Modal */
 .modal {
     display: none;
     position: fixed;
@@ -740,9 +712,7 @@
     justify-content: center;
 }
 
-/* ============================================================
-   BUTTONS (shared)
-============================================================ */
+/* Shared Buttons */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -789,13 +759,9 @@
     color: var(--primary);
 }
 
-/* ============================================================
-   ──────────────────────────────────────────────────────────
-   TIERS, PREMIUM OPTIONS & EVENT DETAILS
-   ──────────────────────────────────────────────────────────
-============================================================ */
+/* Tiers, Premium Options & Event Details */
 
-/* ── Premium Badge (on premium cards) ──────────────────────── */
+/* Premium Badge */
 .premium-badge {
     display: inline-block;
     align-self: flex-start;
@@ -817,7 +783,7 @@
     box-shadow: 0 8px 25px rgba(246, 201, 14, 0.25);
 }
 
-/* ── Tier Options ───────────────────────────────────────────── */
+/* Tier Options */
 .tier-options {
     margin-bottom: 2rem;
 }
@@ -896,7 +862,7 @@
     color: var(--primary);
 }
 
-/* ── Event Details Form ─────────────────────────────────────── */
+/* Event Details Form */
 .event-details-form {
     animation: fadeIn 0.4s ease;
 }
@@ -951,7 +917,7 @@
     color: #bbb;
 }
 
-/* ── Event Info Note ────────────────────────────────────────── */
+/* Event Info Note */
 .event-info-note {
     display: flex;
     align-items: flex-start;

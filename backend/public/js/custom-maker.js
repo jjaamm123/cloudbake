@@ -1,8 +1,6 @@
 document.addEventListener('DOMContentLoaded', function () {
 
-    /* ============================================================
-       STATE
-    ============================================================ */
+    // State
     let currentStep = 1;
     const MAX_STEP = 5;
 
@@ -28,9 +26,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     let order = createInitialOrder();
 
-    /* ============================================================
-       DOM REFERENCES
-    ============================================================ */
+    // DOM References
     const stepSections      = document.querySelectorAll('.option-section');
     const prevBtn           = document.getElementById('prev-step');
     const nextBtn           = document.getElementById('next-step');
@@ -76,9 +72,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalTitle        = document.getElementById('modal-title');
     const modalMessage      = document.getElementById('modal-message');
 
-    /* ============================================================
-       INIT
-    ============================================================ */
+    // Init
     init();
 
     function init() {
@@ -93,9 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSummary();
     }
 
-    /* ============================================================
-       EVENT LISTENERS
-    ============================================================ */
+    // Event Listeners
     function setupEventListeners() {
         prevBtn.addEventListener('click', goToPreviousStep);
         nextBtn.addEventListener('click', goToNextStep);
@@ -176,9 +168,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ============================================================
-       STEP NAVIGATION
-    ============================================================ */
+    // Step Navigation
     function goToPreviousStep() {
         if (currentStep > 1) {
             currentStep--;
@@ -234,9 +224,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ============================================================
-       OPTION SELECTION HANDLER
-    ============================================================ */
+    // Option Selection Handler
     function handleOptionSelect(e) {
         const card = e.currentTarget;
         if (!card) return;
@@ -316,9 +304,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ============================================================
-       SIZE / LAYER / TIER HANDLERS
-    ============================================================ */
+    // Size / Layer / Tier Handlers
     function handleSizeSelect(e) {
         const btn = e.target.closest('.size-btn');
         if (!btn) return;
@@ -349,9 +335,7 @@ document.addEventListener('DOMContentLoaded', function () {
         updateSummary();
     }
 
-    /* ============================================================
-       CALCULATE TOTAL
-    ============================================================ */
+    // Calculate Total
     function calculateTotal() {
         const fillingsSum = order.fillings.reduce((s, f) => s + f.price, 0);
         const extrasSum   = order.extras.reduce((s, ex) => s + ex.price, 0);
@@ -377,9 +361,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (currentTotalEl)   currentTotalEl.textContent   = `Rs ${total.toFixed(0)}`;
     }
 
-    /* ============================================================
-       UPDATE SUMMARY SIDEBAR
-    ============================================================ */
+    // Update Summary Sidebar
     function updateSummary() {
         setSummaryItem(summaryBase, order.base);
 
@@ -450,9 +432,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ============================================================
-       IMAGE UPLOAD
-    ============================================================ */
+    // Image Upload
     function handleDragOver(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -513,9 +493,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (imageUpload) imageUpload.value = '';
     }
 
-    /* ============================================================
-       CLEAR / LOAD DRAFT
-    ============================================================ */
+    // Clear / Load Draft
     function clearAllSelections(skipConfirm = false) {
         if (!skipConfirm && !confirm('Are you sure you want to clear all selections? This cannot be undone.')) {
             return;
@@ -620,9 +598,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ============================================================
-       SUBMIT ORDER
-    ============================================================ */
+    // Submit Order
     function submitOrder() {
         if (!order.base) {
             showNotification('Please select a cake base', 'error');
@@ -746,7 +722,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 fd.append('referenceImage', imageUpload.files[0]);
             }
 
-            const res  = await fetch('/api/orders/custom', { method: 'POST', body: fd });
+            const token = localStorage.getItem('cloudbakes_token');
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            const res = await fetch('/api/orders/custom', { method: 'POST', headers, body: fd });
             const data = await res.json();
 
             if (res.ok && data.success) {
@@ -781,9 +759,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    /* ============================================================
-       HELPERS
-    ============================================================ */
+    // Helpers
     function closeModal() {
         successModal.style.display = 'none';
     }

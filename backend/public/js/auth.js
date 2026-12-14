@@ -18,9 +18,7 @@ class Auth {
         localStorage.removeItem('cloudbakes_user');
         localStorage.removeItem('cloudbakes_cart');
         localStorage.removeItem('cloudbakes_cart_user');
-        localStorage.removeItem('cloudbakeUser');
         localStorage.removeItem('isLoggedIn');
-        localStorage.removeItem('cloudbake_viewed_products');
         if (window.cartSystem) {
             window.cartSystem.cart = [];
             window.cartSystem.updateCartCount();

@@ -15,15 +15,11 @@ const productSchema = new mongoose.Schema({
     isAvailable: { type: Boolean, default: true },
     isSpecial:   { type: Boolean, default: false },
 
-    // ── Legacy single-price fields (kept for backward compat) ─────────────
-    // Existing products that don't use piece/whole options still work via
-    // these fields. New products should use the option fields below instead.
+    // Legacy single-price fields (used when piece/whole options are disabled)
     price: { type: Number, default: 0 },
     stock: { type: Number, default: 0 },
 
-    // ── Advanced selling options ──────────────────────────────────────────
-    // A product can be sold as a piece, as a whole cake, or both.
-    // Leave both false to fall back to the legacy price/stock fields above.
+    // Dual-variant selling options (piece vs whole cake)
     sellAsPiece:  { type: Boolean, default: false },
     piecePrice:   { type: Number,  default: 0 },
     pieceStock:   { type: Number,  default: 0 },

@@ -154,7 +154,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 localStorage.removeItem('cloudbakes_user');
                 localStorage.removeItem('cloudbakes_cart');
                 localStorage.removeItem('cloudbakes_cart_user');
-                localStorage.removeItem('cloudbakeUser');
                 window.location.href = 'login.html';
             }
         });
@@ -264,7 +263,88 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ── LOAD USER ORDERS WITH FULL EXPANDABLE DETAILS & CANCELLATION ──
+function escapeAccountHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function initiateKhaltiRetry(orderId, retryBtn) {
+    const token = localStorage.getItem('cloudbakes_token');
+    if (!token) return;
+    const origHtml = retryBtn.innerHTML;
+    retryBtn.disabled = true;
+    retryBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting...';
+
+    try {
+        const res = await fetch('/api/khalti/initiate', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                orderId,
+                orderName: 'CloudBake Order',
+                returnUrl: `${window.location.origin}/payment-verify.html`,
+                websiteUrl: window.location.origin
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.payment_url) {
+            sessionStorage.setItem('khalti_order_id', orderId);
+            sessionStorage.setItem('khalti_pidx', data.pidx);
+            window.location.href = data.payment_url;
+            return;
+        }
+        alert(data.message || 'Could not initiate Khalti payment.');
+    } catch (err) {
+        console.error('Retry Khalti error:', err);
+        alert('Network error connecting to Khalti.');
+    }
+    retryBtn.disabled = false;
+    retryBtn.innerHTML = origHtml;
+}
+
+function createCustomOrderCard(order) {
+    const card = document.createElement('div');
+    card.className = 'order-card';
+    card.style.cssText = 'border:1px solid #e8ecef;border-radius:12px;margin-bottom:16px;background:white;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.04);';
+    const shortId = String(order._id).slice(-6).toUpperCase();
+    const date = new Date(order.createdAt).toLocaleDateString('en-US', {
+        year: 'numeric', month: 'short', day: 'numeric'
+    });
+    const statusStyle = getStatusStyle(order.status);
+    const extras = [order.extras, order.eventDecorations].filter(Boolean).join(', ');
+    card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div>
+                <h4 style="margin:0;font-size:15.5px;color:#2c3e50;">Custom Cake #${shortId}</h4>
+                <small style="color:#7f8c8d;">Requested ${date}${order.occasion ? ` · ${escapeAccountHtml(order.occasion)}` : ''}</small>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-weight:700;color:#2c3e50;">NPR ${Number(order.finalPrice || 0).toFixed(0)}</span>
+                <span class="badge" style="padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;background:${statusStyle.bg};color:${statusStyle.color};border:1px solid ${statusStyle.border};">
+                    ${escapeAccountHtml(order.status || 'Pending')}
+                </span>
+            </div>
+        </div>
+        <div style="font-size:13px;color:#555;display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div><strong>Base:</strong> ${escapeAccountHtml(order.flavor || 'Not specified')}</div>
+            <div><strong>Icing:</strong> ${escapeAccountHtml(order.icing || 'Not specified')}</div>
+            <div><strong>Size &amp; Tiers:</strong> ${escapeAccountHtml(order.size || '8"')} · ${escapeAccountHtml(order.tiers || '1')} Tier(s) · ${escapeAccountHtml(order.layers || '2')} Layers</div>
+            ${order.eventDate ? `<div><strong>Event Date:</strong> ${escapeAccountHtml(order.eventDate)}</div>` : ''}
+            ${order.fillings ? `<div style="grid-column:1/-1;"><strong>Fillings:</strong> ${escapeAccountHtml(order.fillings)}</div>` : ''}
+            ${extras ? `<div style="grid-column:1/-1;"><strong>Extras:</strong> ${escapeAccountHtml(extras)}</div>` : ''}
+        </div>
+    `;
+    return card;
+}
+
+// Load user orders with expandable details, Khalti retry, custom orders, and cancellation
 async function loadUserOrders() {
     try {
         const token = localStorage.getItem('cloudbakes_token');
@@ -282,15 +362,24 @@ async function loadUserOrders() {
             </div>
         `;
         
-        const response = await fetch('/api/orders', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const [ordersResult, customResult] = await Promise.allSettled([
+            fetch('/api/orders', { headers: { 'Authorization': `Bearer ${token}` } }),
+            fetch('/api/orders/custom/my', { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+
+        const response = ordersResult.status === 'fulfilled' ? ordersResult.value : null;
+        let customOrders = [];
+        if (customResult.status === 'fulfilled' && customResult.value.ok) {
+            const cData = await customResult.value.json();
+            customOrders = cData.orders || [];
+        }
         
-        if (response.ok) {
+        if (response && response.ok) {
             const data = await response.json();
             ordersList.innerHTML = '';
+            const stdOrders = data.orders || [];
             
-            if (!data.orders || data.orders.length === 0) {
+            if (stdOrders.length === 0 && customOrders.length === 0) {
                 ordersList.innerHTML = `
                     <div class="order-card" style="text-align:center;padding:40px 20px;color:#888;background:white;">
                         <i class="fas fa-shopping-bag" style="font-size:48px;color:#ddd;margin-bottom:15px;display:block;"></i>
@@ -301,10 +390,17 @@ async function loadUserOrders() {
                 return;
             }
             
-            data.orders.forEach(order => {
-                const orderCard = createExpandableOrderCard(order);
-                ordersList.appendChild(orderCard);
+            stdOrders.forEach(order => {
+                ordersList.appendChild(createExpandableOrderCard(order));
             });
+
+            if (customOrders.length > 0) {
+                const heading = document.createElement('h3');
+                heading.style.cssText = 'margin:24px 0 12px;color:#2c3e50;font-size:17px;';
+                heading.textContent = 'Custom Cake Requests';
+                ordersList.appendChild(heading);
+                customOrders.forEach(co => ordersList.appendChild(createCustomOrderCard(co)));
+            }
         } else {
             ordersList.innerHTML = `
                 <div style="text-align:center;padding:30px;color:#e74c3c;">
@@ -341,7 +437,7 @@ function createExpandableOrderCard(order) {
     const itemCount = order.orderItems ? order.orderItems.reduce((sum, i) => sum + i.qty, 0) : 0;
     const isProcessing = order.status === 'Processing';
 
-    // ── CLICKABLE HEADER ──
+    // Order card header
     const header = document.createElement('div');
     header.className = 'order-header';
     header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:16px 20px;cursor:pointer;user-select:none;background:#ffffff;border-bottom:1px solid #f2f4f7;';
@@ -369,12 +465,12 @@ function createExpandableOrderCard(order) {
         </div>
     `;
 
-    // ── EXPANDABLE DETAILS CONTAINER ──
+    // Expandable details container
     const details = document.createElement('div');
     details.className = 'order-details-body';
     details.style.cssText = 'display:none;padding:20px;background:#fafbfc;';
 
-    // 1. Visual Status Tracker
+    // Status tracker
     let trackerHTML = '';
     if (order.status !== 'Cancelled' && order.status !== 'Delivered') {
         trackerHTML = getTrackerHTML(order.status);
@@ -394,7 +490,7 @@ function createExpandableOrderCard(order) {
         `;
     }
 
-    // 2. Order Items List
+    // Order items list
     let itemsHTML = `
         <div style="background:white;border:1px solid #e8ecef;border-radius:10px;padding:16px;margin-bottom:16px;">
             <h4 style="margin:0 0 12px;font-size:14px;color:#2c3e50;display:flex;align-items:center;gap:8px;">
@@ -410,11 +506,11 @@ function createExpandableOrderCard(order) {
             itemsHTML += `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed #eee;gap:12px;">
                     <div style="display:flex;align-items:center;gap:12px;">
-                        <img src="${item.image || 'img/donut-1-svgrepo-com.svg'}" alt="${item.name}" 
+                        <img src="${escapeAccountHtml(item.image || 'img/donut-1-svgrepo-com.svg')}" alt="${escapeAccountHtml(item.name)}" 
                              style="width:52px;height:52px;border-radius:8px;object-fit:cover;border:1px solid #eee;"
                              onerror="this.src='img/donut-1-svgrepo-com.svg'">
                         <div>
-                            <div style="font-weight:600;font-size:14px;color:#2c3e50;">${item.name}</div>
+                            <div style="font-weight:600;font-size:14px;color:#2c3e50;">${escapeAccountHtml(item.name)}</div>
                             ${variantTag ? `<span style="font-size:11.5px;color:#ff8c42;font-weight:600;">${variantTag}</span> · ` : ''}
                             <span style="font-size:12.5px;color:#7f8c8d;">Qty: ${item.qty} × NPR ${Number(item.price).toFixed(0)}</span>
                         </div>
@@ -431,7 +527,7 @@ function createExpandableOrderCard(order) {
         </div>
     `;
 
-    // 3. Shipping & Delivery Address
+    // Shipping and delivery address
     const addr = order.shippingAddress || {};
     const addressStr = [addr.address, addr.city, addr.postalCode, addr.country].filter(Boolean).join(', ');
     const deliveryHTML = `
@@ -441,9 +537,9 @@ function createExpandableOrderCard(order) {
                     <i class="fas fa-map-marker-alt" style="color:#ff8c42;"></i> Delivery Address
                 </h4>
                 <div style="font-size:13px;color:#555;line-height:1.6;">
-                    ${addr.name ? `<strong>Recipient:</strong> ${addr.name}<br>` : ''}
-                    ${addr.phone ? `<strong>Phone:</strong> ${addr.phone}<br>` : ''}
-                    <strong>Address:</strong> ${addressStr || 'Address provided at checkout'}
+                    ${addr.name ? `<strong>Recipient:</strong> ${escapeAccountHtml(addr.name)}<br>` : ''}
+                    ${addr.phone ? `<strong>Phone:</strong> ${escapeAccountHtml(addr.phone)}<br>` : ''}
+                    <strong>Address:</strong> ${escapeAccountHtml(addressStr || 'Address provided at checkout')}
                 </div>
             </div>
 
@@ -452,21 +548,27 @@ function createExpandableOrderCard(order) {
                     <i class="fas fa-credit-card" style="color:#ff8c42;"></i> Payment & Summary
                 </h4>
                 <div style="font-size:13px;color:#555;line-height:1.6;">
-                    <strong>Payment Method:</strong> ${order.paymentMethod || 'Cash on Delivery (COD)'}<br>
-                    ${order.promoCode ? `<strong>Promo Code:</strong> <span style="color:#2ecc71;font-weight:bold;">${order.promoCode} (${order.discount || 0}% OFF)</span><br>` : ''}
-                    <strong>Order Status:</strong> <span style="font-weight:bold;color:${statusStyle.color};">${order.status}</span><br>
+                    <strong>Payment Method:</strong> ${escapeAccountHtml(order.paymentMethod || 'Cash on Delivery (COD)')}<br>
+                    ${order.promoCode ? `<strong>Promo Code:</strong> <span style="color:#2ecc71;font-weight:bold;">${escapeAccountHtml(order.promoCode)} (${order.discount || 0}% OFF)</span><br>` : ''}
+                    <strong>Order Status:</strong> <span style="font-weight:bold;color:${statusStyle.color};">${escapeAccountHtml(order.status)}</span><br>
                     <strong>Grand Total:</strong> <span style="font-size:15px;font-weight:700;color:#2c3e50;">NPR ${Number(order.totalPrice).toFixed(0)}</span>
                 </div>
             </div>
         </div>
     `;
 
-    // 4. Action Buttons (Cancel Order if Processing)
+    // Action buttons (Retry Khalti Payment & Cancel Order while Processing)
+    const canRetryKhalti = order.paymentMethod === 'Khalti' && !order.isPaid && isProcessing;
     let actionsHTML = '';
     if (isProcessing) {
         actionsHTML = `
-            <div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:10px;padding-top:14px;border-top:1px solid #eee;">
-                <span style="font-size:12px;color:#888;">Order can be cancelled while in Processing status.</span>
+            <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px;padding-top:14px;border-top:1px solid #eee;">
+                <span style="font-size:12px;color:#888;margin-right:auto;">Order can be cancelled while in Processing status.</span>
+                ${canRetryKhalti ? `
+                <button class="retry-khalti-btn" data-order-id="${order._id}"
+                        style="background:#5C2D91;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:0.2s;">
+                    <i class="fas fa-wallet"></i> Retry Khalti Payment
+                </button>` : ''}
                 <button class="cancel-order-btn" data-order-id="${order._id}"
                         style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:9px 18px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:0.2s;">
                     <i class="fas fa-times-circle"></i> Cancel Order
@@ -502,6 +604,14 @@ function createExpandableOrderCard(order) {
 
     header.addEventListener('mouseenter', () => { header.style.background = '#fafbfc'; });
     header.addEventListener('mouseleave', () => { header.style.background = '#ffffff'; });
+
+    const retryBtn = details.querySelector('.retry-khalti-btn');
+    if (retryBtn) {
+        retryBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            initiateKhaltiRetry(order._id, retryBtn);
+        });
+    }
 
     // Cancel order event handler
     const cancelBtn = details.querySelector('.cancel-order-btn');

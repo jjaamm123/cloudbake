@@ -155,8 +155,6 @@ document.addEventListener('DOMContentLoaded', () => {
     loadDynamicStats();
     loadHomepageReviews();
 
-    // ── Feature 2A: Auto-scroll to top on every page load ─────────────────
-    // Ensures the browser never lands mid-page when navigating between pages.
     window.scrollTo(0, 0);
 
     window.addEventListener('scroll', () => {
@@ -168,9 +166,6 @@ document.addEventListener('DOMContentLoaded', () => {
             navbar.style.boxShadow = 'none';
         }
 
-        // ── Feature 2B: Scroll-to-Top FAB show / hide ──────────────────────
-        // The FAB element only exists on pages that include it (e.g. menu.html).
-        // This guard keeps the scroll listener lightweight on all other pages.
         const fab = document.getElementById('scroll-top-fab');
         if (fab) {
             if (window.scrollY > 300) {
@@ -181,7 +176,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // ── Feature 2B: FAB click handler ─────────────────────────────────────
     const fab = document.getElementById('scroll-top-fab');
     if (fab) {
         fab.addEventListener('click', () => {
@@ -405,7 +399,7 @@ async function loadCloudFavorites() {
     }
 }
 
-// ─── DYNAMIC HOMEPAGE CUSTOMER STATISTICS ───────────────────────────────────
+// Dynamic homepage customer statistics
 
 async function loadDynamicStats() {
     const ratingEl   = document.getElementById('stat-rating');
@@ -461,7 +455,7 @@ function animateValue(element, start, end, duration, decimals = 0) {
     requestAnimationFrame(update);
 }
 
-// ─── PERSONALIZED "JUST FOR YOU" PRODUCT RECOMMENDATIONS ────────────────────
+// Personalized "Just For You" product recommendations
 
 async function loadJustForYouRecommendations() {
     const container = document.getElementById('just-for-you-container');
@@ -574,17 +568,10 @@ async function loadJustForYouRecommendations() {
                 </div>
             `;
 
-            // Track viewed item when interacted
-            card.addEventListener('click', () => {
-                trackProductView(product._id);
-            });
-
-            // Wire up Add-to-cart button
             const addBtn = card.querySelector('.jfy-add-btn');
             if (addBtn && !isOutOfStock) {
                 addBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    trackProductView(product._id);
 
                     if (window.cartSystem) {
                         window.cartSystem.addItem({
@@ -613,16 +600,6 @@ async function loadJustForYouRecommendations() {
         console.error('Failed to load Just For You recommendations:', err);
         container.innerHTML = '<p style="text-align:center;color:#888;grid-column:1/-1;">Could not load recommendations at this time.</p>';
     }
-}
-
-function trackProductView(productId) {
-    if (!productId) return;
-    try {
-        let viewed = JSON.parse(localStorage.getItem('cloudbake_viewed_products') || '[]');
-        viewed = viewed.filter(id => id !== productId.toString());
-        viewed.unshift(productId.toString());
-        localStorage.setItem('cloudbake_viewed_products', JSON.stringify(viewed.slice(0, 10)));
-    } catch (e) {}
 }
 
 function renderStarIcons(rating) {

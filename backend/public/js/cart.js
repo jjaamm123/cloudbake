@@ -282,7 +282,7 @@ class ShoppingCart {
         return this.menuCache || [];
     }
 
-    // ── Dynamic recommendation algorithm from backend (Best Sellers for new users, Past Orders for repeat customers) ──
+    // Fetch personalized or best-seller recommendations from backend
     async getRecommendations() {
         try {
             const token = localStorage.getItem('cloudbakes_token');

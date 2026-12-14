@@ -103,7 +103,6 @@ function redirectAfterLogin() {
 // Save user session
 function saveUserSession(userData, rememberMe = false) {
     localStorage.removeItem('cloudbakes_cart');
-    localStorage.removeItem('cloudbake_viewed_products');
     localStorage.setItem('cloudbakes_cart_user', userData._id || '');
     localStorage.setItem(STORAGE_KEYS.TOKEN, userData.token);
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify({

@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        /* ── Design Tokens ───────────────────────────────────────── */
+        /* Design Tokens */
         :root {
             --primary:       #ff8c42;
             --primary-dark:  #e07a38;
@@ -45,7 +45,7 @@
             --transition: 0.2s ease;
         }
 
-        /* ── Reset & Base ────────────────────────────────────────── */
+        /* Reset & Base */
         *, *::before, *::after { box-sizing: border-box; }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -60,7 +60,7 @@
             -webkit-font-smoothing: antialiased;
         }
 
-        /* ── Sidebar ─────────────────────────────────────────────── */
+        /* Sidebar */
         .sidebar {
             width: 240px;
             min-width: 240px;
@@ -136,7 +136,7 @@
             padding: 16px 20px 4px;
         }
 
-        /* ── Main Content ────────────────────────────────────────── */
+        /* Main Content */
         .main-content {
             flex: 1;
             padding: 32px 36px;
@@ -151,14 +151,14 @@
             letter-spacing: -0.02em;
         }
 
-        /* ── Tab System ──────────────────────────────────────────── */
+        /* Tab System */
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
-        /* ── Grid ────────────────────────────────────────────────── */
+        /* Grid */
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 
-        /* ── Cards ───────────────────────────────────────────────── */
+        /* Cards */
         .card {
             background: var(--surface);
             padding: 22px 24px;
@@ -178,12 +178,12 @@
             border-bottom: 1px solid var(--border);
         }
 
-        /* ── Analytics stat cards ────────────────────────────────── */
+        /* Analytics Stat Cards */
         #business-overview .card {
             border-top: 3px solid var(--primary);
         }
 
-        /* ── Forms ───────────────────────────────────────────────── */
+        /* Forms */
         label {
             display: block;
             font-weight: 600;
@@ -218,7 +218,7 @@
         }
         textarea { resize: vertical; min-height: 80px; }
 
-        /* ── Buttons ─────────────────────────────────────────────── */
+        /* Buttons */
         .btn {
             display: inline-flex;
             align-items: center;
@@ -260,7 +260,7 @@
         .btn-neutral { background: #64748b; }
         .btn-neutral:hover { background: #4e5f70; }
 
-        /* ── Status Badges ───────────────────────────────────────── */
+        /* Status Badges */
         .badge {
             padding: 3px 9px;
             border-radius: 20px;
@@ -282,7 +282,7 @@
             background: var(--status-delivered-bg);
             color: var(--status-delivered);
         }
-        .badge.Cancelled, .badge.rejected, .badge.inactive, .badge.Cancelled {
+        .badge.Cancelled, .badge.rejected, .badge.inactive {
             background: var(--status-cancelled-bg);
             color: var(--status-cancelled);
         }
@@ -295,13 +295,13 @@
         .badge.silver   { background: #f0f0f4; color: #4a5568; }
         .badge.gold     { background: #fefce8; color: #7a6012; }
         .badge.platinum { background: #eef2ff; color: #3730a3; }
-        /* Wholesale subscription */
+        /* Custom occasion badge */
         .badge.special  { background: #f3e8ff; color: #5b21b6; }
         /* Active promo */
         .badge.active   { background: var(--status-confirmed-bg); color: var(--status-confirmed); }
         .badge.inactive { background: var(--status-cancelled-bg); color: var(--status-cancelled); }
 
-        /* ── Table ───────────────────────────────────────────────── */
+        /* Table */
         table { width: 100%; border-collapse: collapse; }
         th, td {
             padding: 10px 14px;
@@ -319,11 +319,11 @@
         }
         tr:hover td { background: #fafbfc; }
 
-        /* ── Reply / Message areas ───────────────────────────────── */
+        /* Reply & Message Areas */
         .reply-area { margin-top: 10px; }
         .reply-area textarea { margin-bottom: 8px; }
 
-        /* ── Promo blast section ─────────────────────────────────── */
+        /* Promo Blast Section */
         .blast-section {
             background: var(--primary-light);
             border: 1px solid rgba(255,140,66,0.25);
@@ -333,12 +333,125 @@
         }
         .blast-section h4 { margin-top: 0; color: var(--primary-dark); font-size: 14px; }
 
-        /* ── Scrollbar (Webkit) ──────────────────────────────────── */
+        /* Auth Gate & Login Screen */
+        body:not(.admin-authenticated) .sidebar,
+        body:not(.admin-authenticated) .main-content {
+            display: none;
+        }
+        body.admin-authenticated #admin-login-screen {
+            display: none;
+        }
+        #admin-login-screen {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--sidebar-bg);
+            padding: 20px;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+            padding: 36px 32px;
+        }
+        .login-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .login-brand i {
+            font-size: 24px;
+            color: var(--primary);
+        }
+        .login-brand h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--dark);
+        }
+        .login-subtitle {
+            margin: 0 0 22px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .login-error {
+            display: none;
+            background: var(--status-cancelled-bg);
+            color: var(--status-cancelled);
+            border: 1px solid #f5c6cb;
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            font-size: 13px;
+            margin-bottom: 14px;
+        }
+        .password-wrap {
+            position: relative;
+        }
+        .password-wrap input {
+            padding-right: 40px;
+        }
+        .password-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            font-size: 14px;
+        }
+        .login-submit-btn {
+            width: 100%;
+            margin-top: 16px;
+            padding: 11px 16px;
+            font-size: 14px;
+        }
+        .login-footer-link {
+            display: block;
+            text-align: center;
+            margin-top: 18px;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            text-decoration: none;
+        }
+        .login-footer-link:hover {
+            color: var(--primary);
+        }
+        .sidebar-footer {
+            margin-top: auto;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            padding-top: 8px;
+            padding-bottom: 12px;
+        }
+        .sidebar-admin-info {
+            padding: 8px 20px 10px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.65);
+            line-height: 1.4;
+        }
+        .sidebar-admin-info strong {
+            display: block;
+            color: var(--white);
+            font-size: 13px;
+        }
+        .sidebar button.logout-btn:hover {
+            color: #fca5a5;
+            border-left-color: #ef4444;
+        }
+
+        /* Scrollbar (Webkit) */
         .main-content::-webkit-scrollbar { width: 5px; }
         .main-content::-webkit-scrollbar-track { background: transparent; }
         .main-content::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
 
-        /* ── Responsive Layout ───────────────────────────────────── */
+        /* Responsive Layout */
         @media (max-width: 900px) {
             body {
                 flex-direction: column;
@@ -362,6 +475,15 @@
                 margin-right: auto;
             }
             .sidebar-section-label { display: none; }
+            .sidebar-admin-info { display: none; }
+            .sidebar-footer {
+                margin-top: 0;
+                border-top: none;
+                padding: 0;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
             .sidebar button {
                 width: auto;
                 padding: 8px 12px;
@@ -385,6 +507,30 @@
     </style>
 </head>
 <body>
+    <div id="admin-login-screen">
+        <div class="login-card">
+            <div class="login-brand">
+                <i class="fas fa-cloud"></i>
+                <h1>CloudBake Admin</h1>
+            </div>
+            <p class="login-subtitle">Sign in with your administrator account to manage orders and inventory.</p>
+            <div id="admin-login-error" class="login-error"></div>
+            <form id="adminLoginForm">
+                <label for="admin-login-email">Admin Email</label>
+                <input type="email" id="admin-login-email" placeholder="admin@cloudbake.com" autocomplete="username" required>
+                <label for="admin-login-password">Password</label>
+                <div class="password-wrap">
+                    <input type="password" id="admin-login-password" placeholder="Enter password" autocomplete="current-password" required>
+                    <button type="button" class="password-toggle" id="toggle-admin-password" aria-label="Show password">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <button type="submit" class="btn login-submit-btn" id="admin-login-btn">Sign In</button>
+            </form>
+            <a href="index.html" class="login-footer-link"><i class="fas fa-arrow-left"></i> Back to CloudBake Store</a>
+        </div>
+    </div>
+
     <div class="sidebar">
         <div class="sidebar-logo">
             <i class="fas fa-cloud"></i>
@@ -410,10 +556,18 @@
         <button class="tab-btn" onclick="openTab('customOrders', this)">
             <i class="fas fa-magic"></i>Custom Requests
         </button>
-        <div class="sidebar-section-label">Storefront</div>
-        <button class="tab-btn" onclick="window.location.href='index.html'">
-            <i class="fas fa-store"></i>View Store
-        </button>
+        <div class="sidebar-footer">
+            <div class="sidebar-admin-info">
+                <strong id="admin-user-name">Administrator</strong>
+                <span id="admin-user-email"></span>
+            </div>
+            <button class="tab-btn" onclick="window.location.href='index.html'">
+                <i class="fas fa-store"></i>View Store
+            </button>
+            <button class="tab-btn logout-btn" onclick="adminLogout()">
+                <i class="fas fa-sign-out-alt"></i>Logout
+            </button>
+        </div>
     </div>
 
     <div class="main-content">
@@ -451,7 +605,7 @@
                             <div><label>Price (NPR) <small style="color:#aaa;">(legacy)</small></label><input type="number" id="itemPrice" step="1" placeholder="0"></div>
                             <div><label>Stock <small style="color:#aaa;">(legacy)</small></label><input type="number" id="itemStock" value="0"></div>
                         </div>
-                        <!-- ── Selling Options ─────────────────────────────── -->
+                        <!-- Selling Options -->
                         <div style="border:1px solid #e8ecef;border-radius:8px;padding:12px;margin-top:8px;">
                             <p style="margin:0 0 10px;font-weight:600;font-size:13px;">Selling Options</p>
 
@@ -557,6 +711,95 @@
     <script>
         const API_URL = '/api/admin';
         const PUBLIC_API_URL = '/api/products';
+        const ADMIN_TOKEN_KEY = 'cloudbake_admin_token';
+        const ADMIN_USER_KEY = 'cloudbake_admin_user';
+
+        function getAdminToken() {
+            const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+            if (adminToken) return adminToken;
+
+            try {
+                const storeUser = JSON.parse(localStorage.getItem('cloudbakes_user') || 'null');
+                const storeToken = localStorage.getItem('cloudbakes_token');
+                if (storeToken && storeUser && storeUser.role === 'admin') {
+                    return storeToken;
+                }
+            } catch {}
+            return null;
+        }
+
+        function setAdminSession(token, user) {
+            localStorage.setItem(ADMIN_TOKEN_KEY, token);
+            localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(user || {}));
+        }
+
+        function clearAdminSession() {
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            localStorage.removeItem(ADMIN_USER_KEY);
+            try {
+                const storeUser = JSON.parse(localStorage.getItem('cloudbakes_user') || 'null');
+                if (storeUser && storeUser.role === 'admin') {
+                    localStorage.removeItem('cloudbakes_token');
+                    localStorage.removeItem('cloudbakes_user');
+                }
+            } catch {}
+        }
+
+        function showLoginScreen(errorMsg = '') {
+            document.body.classList.remove('admin-authenticated');
+            const errBox = document.getElementById('admin-login-error');
+            if (errBox) {
+                if (errorMsg) {
+                    errBox.textContent = errorMsg;
+                    errBox.style.display = 'block';
+                } else {
+                    errBox.textContent = '';
+                    errBox.style.display = 'none';
+                }
+            }
+        }
+
+        function showAdminDashboard(user) {
+            const errBox = document.getElementById('admin-login-error');
+            if (errBox) {
+                errBox.textContent = '';
+                errBox.style.display = 'none';
+            }
+            const nameEl = document.getElementById('admin-user-name');
+            const emailEl = document.getElementById('admin-user-email');
+            if (nameEl) nameEl.textContent = user?.name || 'Administrator';
+            if (emailEl) emailEl.textContent = user?.email || '';
+            document.body.classList.add('admin-authenticated');
+        }
+
+        function adminLogout() {
+            clearAdminSession();
+            showLoginScreen();
+            showToast('Signed out of Admin Portal', 'success');
+        }
+
+        async function adminFetch(url, options = {}) {
+            const token = getAdminToken();
+            const headers = new Headers(options.headers || {});
+            if (token && !headers.has('Authorization')) {
+                headers.set('Authorization', `Bearer ${token}`);
+            }
+
+            const res = await fetch(url, { ...options, headers });
+
+            if ((res.status === 401 || res.status === 403) && url.startsWith(API_URL)) {
+                let msg = 'Session expired. Please sign in as admin.';
+                try {
+                    const data = await res.clone().json();
+                    if (data && data.message) msg = data.message;
+                } catch {}
+                clearAdminSession();
+                showLoginScreen(msg);
+                throw new Error(msg);
+            }
+
+            return res;
+        }
 
         function showToast(msg, type='success') {
             const div = document.createElement('div');
@@ -574,7 +817,7 @@
         }
 
         async function fetchJSON(url) {
-            const res = await fetch(url);
+            const res = await adminFetch(url);
             const text = await res.text();
             let parsed;
             try {
@@ -588,6 +831,15 @@
             return parsed;
         }
 
+        function escapeAdminHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function renderLoadError(containerId, label, err) {
             const el = document.getElementById(containerId);
             if (!el) return;
@@ -595,7 +847,7 @@
                 ? 'Open http://localhost:5000/admin instead of opening the HTML file directly.'
                 : 'Ensure the backend server is running and open http://localhost:5000/admin.';
             el.innerHTML = `<div style="background:#fdecea;border:1px solid #f5c6cb;color:#b0283a;padding:12px 14px;border-radius:8px;font-size:13px;">
-                <strong>Failed to load ${label}:</strong> ${err.message}<br>
+                <strong>Failed to load ${escapeAdminHtml(label)}:</strong> ${escapeAdminHtml(err.message)}<br>
                 <small style="color:#7f1d1d;">${hint}</small>
             </div>`;
         }
@@ -610,7 +862,7 @@
             }
         }
 
-        // ─── MENU ───────────────────────────────────────────
+        // Menu
         document.getElementById('menuForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const editId = document.getElementById('editItemId').value;
@@ -621,7 +873,7 @@
             formData.append('description', document.getElementById('itemDesc').value);
             formData.append('category',    document.getElementById('category').value);
 
-            // ── Piece / Whole selling options ─────────────────────────────
+            // Piece / Whole selling options
             const sellAsPiece = document.getElementById('sellAsPiece').checked;
             const sellAsWhole = document.getElementById('sellAsWhole').checked;
             formData.append('sellAsPiece', sellAsPiece);
@@ -640,7 +892,7 @@
             const method = editId ? 'PUT' : 'POST';
             
             try {
-                const res = await fetch(url, {
+                const res = await adminFetch(url, {
                     method: method,
                     body: formData
                 });
@@ -674,7 +926,7 @@
                 items.forEach(item => {
                     div.innerHTML += `<div id="menu-item-${item._id}" style="border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;">
-                            <strong>${item.name}</strong>
+                            <strong>${escapeAdminHtml(item.name)}</strong>
                             <div>
                                 <button class="btn btn-small btn-info" onclick="toggleEditItem('${item._id}')">✏️ Edit</button>
                                 <button class="btn btn-small btn-danger" onclick="deleteMenuItem('${item._id}')">Delete</button>
@@ -737,7 +989,7 @@
             formData.append('price', Number(document.getElementById(`price-${id}`).value));
             formData.append('stock', Number(document.getElementById(`stock-${id}`).value));
 
-            // ── Piece / Whole option fields ────────────────────────────────
+            // Piece / Whole option fields
             const sellAsPiece = document.getElementById(`sellAsPiece-${id}`).checked;
             const sellAsWhole = document.getElementById(`sellAsWhole-${id}`).checked;
             formData.append('sellAsPiece', sellAsPiece);
@@ -753,7 +1005,7 @@
             }
 
             try {
-                const res = await fetch(`${API_URL}/menu/${id}`, {
+                const res = await adminFetch(`${API_URL}/menu/${id}`, {
                     method: 'PUT',
                     body: formData
                 });
@@ -765,11 +1017,11 @@
 
         async function deleteMenuItem(id) {
             if (!confirm('Delete this item?')) return;
-            await fetch(`${API_URL}/menu/${id}`, { method: 'DELETE' });
+            await adminFetch(`${API_URL}/menu/${id}`, { method: 'DELETE' });
             loadMenu();
         }
 
-        // ─── ORDERS ─────────────────────────────────────────
+        // Orders
         async function loadOrders() {
             try {
                 const data = await fetchJSON(`${API_URL}/orders`);
@@ -793,11 +1045,11 @@
                         return `
                             <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #eee;">
                                 <div style="display:flex;align-items:center;gap:10px;">
-                                    <img src="${i.image || 'img/donut-1-svgrepo-com.svg'}" alt="${i.name}"
+                                    <img src="${escapeAdminHtml(i.image || 'img/donut-1-svgrepo-com.svg')}" alt="${escapeAdminHtml(i.name)}"
                                          style="width:40px;height:40px;border-radius:6px;object-fit:cover;border:1px solid #eee;"
                                          onerror="this.src='img/donut-1-svgrepo-com.svg'">
                                     <div>
-                                        <div style="font-weight:600;font-size:13px;color:#2c3e50;">${i.name} ${variantTag ? `<span style="font-size:11px;color:#ff8c42;">(${variantTag})</span>` : ''}</div>
+                                        <div style="font-weight:600;font-size:13px;color:#2c3e50;">${escapeAdminHtml(i.name)} ${variantTag ? `<span style="font-size:11px;color:#ff8c42;">(${variantTag})</span>` : ''}</div>
                                         <div style="font-size:12px;color:#777;">Qty: ${i.qty} × NPR ${Number(i.price).toFixed(0)}</div>
                                     </div>
                                 </div>
@@ -811,34 +1063,34 @@
                     div.innerHTML += `<div class="card" id="admin-order-${order._id}" style="margin-bottom:16px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                             <div>
-                                <strong style="font-size:15px;color:#2c3e50;">#${shortId}</strong> — <strong>${userName}</strong> (${userEmail})<br>
+                                <strong style="font-size:15px;color:#2c3e50;">#${shortId}</strong> — <strong>${escapeAdminHtml(userName)}</strong> (${escapeAdminHtml(userEmail)})<br>
                                 <small style="color:#888;">${date}</small>
                             </div>
                             <div style="display:flex;align-items:center;gap:10px;">
-                                <span class="badge ${order.status}">${order.status}</span>
+                                <span class="badge ${escapeAdminHtml(order.status)}">${escapeAdminHtml(order.status)}</span>
                                 <button class="btn btn-small btn-info" onclick="toggleAdminOrderDetails('${order._id}')" style="margin:0;">
                                     <i class="fas fa-eye" style="margin-right:4px;"></i> Details
                                 </button>
                             </div>
                         </div>
-                        <p style="margin:5px 0;font-size:13px;color:#555;"><strong>Items:</strong> ${itemsSummary}</p>
-                        <p style="margin:5px 0;font-size:13px;"><strong>Total:</strong> NPR ${Number(order.totalPrice).toFixed(0)}${order.promoCode ? ` <span style="color:#2ecc71;">(Promo: ${order.promoCode} - ${order.discount}%)</span>` : ''}</p>
+                        <p style="margin:5px 0;font-size:13px;color:#555;"><strong>Items:</strong> ${escapeAdminHtml(itemsSummary)}</p>
+                        <p style="margin:5px 0;font-size:13px;"><strong>Total:</strong> NPR ${Number(order.totalPrice).toFixed(0)}${order.promoCode ? ` <span style="color:#2ecc71;">(Promo: ${escapeAdminHtml(order.promoCode)} - ${order.discount}%)</span>` : ''}</p>
 
                         <!-- Expandable Full Details Section -->
                         <div id="admin-details-${order._id}" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #e8ecef;">
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px;">
                                 <div style="background:#f8f9fa;border:1px solid #e8ecef;border-radius:8px;padding:12px;font-size:12.5px;color:#444;">
                                     <strong style="display:block;margin-bottom:6px;color:#2c3e50;"><i class="fas fa-map-marker-alt" style="color:#ff8c42;"></i> Customer & Delivery:</strong>
-                                    <strong>Name:</strong> ${addr.name || userName}<br>
-                                    <strong>Phone:</strong> ${addr.phone || 'N/A'}<br>
-                                    <strong>Address:</strong> ${addrStr || 'N/A'}
+                                    <strong>Name:</strong> ${escapeAdminHtml(addr.name || userName)}<br>
+                                    <strong>Phone:</strong> ${escapeAdminHtml(addr.phone || 'N/A')}<br>
+                                    <strong>Address:</strong> ${escapeAdminHtml(addrStr || 'N/A')}
                                 </div>
                                 <div style="background:#f8f9fa;border:1px solid #e8ecef;border-radius:8px;padding:12px;font-size:12.5px;color:#444;">
                                     <strong style="display:block;margin-bottom:6px;color:#2c3e50;"><i class="fas fa-credit-card" style="color:#ff8c42;"></i> Payment Details:</strong>
-                                    <strong>Method:</strong> ${order.paymentMethod || 'COD'}<br>
+                                    <strong>Method:</strong> ${escapeAdminHtml(order.paymentMethod || 'COD')}<br>
                                     <strong>Status:</strong> ${order.isPaid ? '<span style="color:#1a7a4a;font-weight:600;">Paid</span>' : 'Unpaid'}<br>
-                                    ${order.khaltiTransactionId ? `<strong>Khalti Txn:</strong> ${order.khaltiTransactionId}<br>` : ''}
-                                    <strong>Promo:</strong> ${order.promoCode ? `${order.promoCode} (${order.discount}% off)` : 'None'}<br>
+                                    ${order.khaltiTransactionId ? `<strong>Khalti Txn:</strong> ${escapeAdminHtml(order.khaltiTransactionId)}<br>` : ''}
+                                    <strong>Promo:</strong> ${order.promoCode ? `${escapeAdminHtml(order.promoCode)} (${order.discount}% off)` : 'None'}<br>
                                     <strong>Total:</strong> NPR ${Number(order.totalPrice).toFixed(0)}
                                 </div>
                             </div>
@@ -875,7 +1127,7 @@
         async function updateOrderStatus(orderId) {
             const status = document.getElementById(`status-${orderId}`).value;
             try {
-                const res = await fetch(`${API_URL}/orders/${orderId}/status`, {
+                const res = await adminFetch(`${API_URL}/orders/${orderId}/status`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status })
@@ -884,11 +1136,11 @@
             } catch (e) { console.error(e); }
         }
 
-        // ─── PROMOS ─────────────────────────────────────────
+        // Promos
         document.getElementById('promoForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
-                const res = await fetch(`${API_URL}/promos`, {
+                const res = await adminFetch(`${API_URL}/promos`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -937,7 +1189,7 @@
         }
 
         async function togglePromo(id) {
-            await fetch(`${API_URL}/promos/${id}/toggle`, { method: 'PUT' });
+            await adminFetch(`${API_URL}/promos/${id}/toggle`, { method: 'PUT' });
             loadPromos();
         }
 
@@ -949,7 +1201,7 @@
 
             resultEl.textContent = 'Sending...';
             try {
-                const res = await fetch(`${API_URL}/promos/blast`, {
+                const res = await adminFetch(`${API_URL}/promos/blast`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ promoId })
@@ -960,7 +1212,7 @@
             } catch (e) { resultEl.textContent = 'Failed to send blast'; resultEl.style.color = '#e74c3c'; }
         }
 
-        // ─── USERS ──────────────────────────────────────────
+        // Users
         async function loadUsers() {
             try {
                 const data = await fetchJSON(`${API_URL}/users`);
@@ -972,21 +1224,21 @@
                     const tier = (u.tier || 'Bronze').toLowerCase();
                     const joined = new Date(u.createdAt).toLocaleDateString();
                     tbody.innerHTML += `<tr>
-                        <td>${u.name}</td><td>${u.email}</td>
-                        <td>${u.role || 'customer'}</td>
+                        <td>${escapeAdminHtml(u.name)}</td><td>${escapeAdminHtml(u.email)}</td>
+                        <td>${escapeAdminHtml(u.role || 'customer')}</td>
                         <td><strong>${u.points || 0}</strong></td>
-                        <td><span class="badge ${tier}">${u.tier || 'Bronze'}</span></td>
+                        <td><span class="badge ${escapeAdminHtml(tier)}">${escapeAdminHtml(u.tier || 'Bronze')}</span></td>
                         <td>${joined}</td>
                     </tr>`;
                 });
             } catch (e) {
                 console.error('Error loading users:', e);
                 const tbody = document.getElementById('usersTableBody');
-                if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="color:#b0283a;">Failed to load users: ${e.message}</td></tr>`;
+                if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="color:#b0283a;">Failed to load users: ${escapeAdminHtml(e.message)}</td></tr>`;
             }
         }
 
-        // ─── MESSAGES ───────────────────────────────────────
+        // Messages
         async function loadMessages() {
             try {
                 const data = await fetchJSON(`${API_URL}/messages`);
@@ -1010,10 +1262,10 @@
                                         <button class="btn btn-small" onclick="editReply('${msg._id}')" title="Edit and resend" style="background:#95a5a6;">✏️ Edit</button>
                                     </div>
                                 </div>
-                                <p style="margin:0;font-size:14px;color:#333;line-height:1.6;" id="replyText-${msg._id}">${msg.replyText}</p>
+                                <p style="margin:0;font-size:14px;color:#333;line-height:1.6;" id="replyText-${msg._id}">${escapeAdminHtml(msg.replyText)}</p>
                             </div>
                             <div id="editArea-${msg._id}" style="display:none;" class="reply-area">
-                                <textarea id="editReply-${msg._id}" rows="3" style="margin-top:10px;">${msg.replyText}</textarea>
+                                <textarea id="editReply-${msg._id}" rows="3" style="margin-top:10px;">${escapeAdminHtml(msg.replyText)}</textarea>
                                 <div style="display:flex;gap:8px;margin-top:6px;">
                                     <button class="btn btn-small btn-info" onclick="replyToMessage('${msg._id}', true)">Update & Resend</button>
                                     <button class="btn btn-small" onclick="cancelEdit('${msg._id}')" style="background:#95a5a6;">Cancel</button>
@@ -1022,29 +1274,36 @@
                     } else {
                         replySection = `
                             <div class="reply-area" id="replyArea-${msg._id}">
-                                <textarea id="reply-${msg._id}" rows="3" placeholder="Type your reply... This will be emailed to ${msg.email}"></textarea>
+                                <textarea id="reply-${msg._id}" rows="3" placeholder="Type your reply... This will be emailed to ${escapeAdminHtml(msg.email)}"></textarea>
                                 <div style="display:flex;align-items:center;gap:10px;margin-top:6px;">
                                     <button class="btn btn-small btn-info" id="replyBtn-${msg._id}" onclick="replyToMessage('${msg._id}', false)">
                                         📧 Send Reply
                                     </button>
-                                    <small style="color:#999;">Reply will be emailed to ${msg.email}</small>
+                                    ${!msg.isRead ? `<button class="btn btn-small btn-neutral" onclick="markMessageAsRead('${msg._id}')">Mark Read</button>` : '<small style="color:#1a7a4a;font-weight:600;">Read</small>'}
+                                    <small style="color:#999;">Reply will be emailed to ${escapeAdminHtml(msg.email)}</small>
                                 </div>
                                 <p id="replyStatus-${msg._id}" style="font-size:13px;margin:6px 0 0;display:none;"></p>
                             </div>`;
                     }
 
+                    const readBadge = msg.replied
+                        ? '<span class="badge Confirmed" style="margin-left:6px;font-size:11px;">Replied</span>'
+                        : msg.isRead
+                            ? '<span class="badge silver" style="margin-left:6px;font-size:11px;">Read</span>'
+                            : '<span class="badge Pending" style="margin-left:6px;font-size:11px;">Unread</span>';
+
                     div.innerHTML += `<div class="card" id="msgCard-${msg._id}">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
                             <div>
-                                <strong style="font-size:15px;">${msg.name}</strong>
-                                <a href="mailto:${msg.email}" style="color:#3498db;font-size:13px;margin-left:6px;">${msg.email}</a>
-                                ${msg.phone ? `<span style="color:#666;font-size:13px;margin-left:8px;">· 📞 ${msg.phone}</span>` : ''}
+                                <strong style="font-size:15px;">${escapeAdminHtml(msg.name)}</strong>${readBadge}
+                                <a href="mailto:${escapeAdminHtml(msg.email)}" style="color:#3498db;font-size:13px;margin-left:6px;">${escapeAdminHtml(msg.email)}</a>
+                                ${msg.phone ? `<span style="color:#666;font-size:13px;margin-left:8px;">· 📞 ${escapeAdminHtml(msg.phone)}</span>` : ''}
                             </div>
                             <small style="color:#aaa;">${date}</small>
                         </div>
                         <div style="background:#f8f9fa;padding:12px 16px;border-radius:8px;margin:12px 0 0;border-left:4px solid #ddd;">
                             <small style="color:#aaa;text-transform:uppercase;letter-spacing:0.5px;font-size:11px;">Customer Message</small>
-                            <p style="margin:6px 0 0;font-size:14px;color:#555;line-height:1.6;">${msg.message}</p>
+                            <p style="margin:6px 0 0;font-size:14px;color:#555;line-height:1.6;">${escapeAdminHtml(msg.message)}</p>
                         </div>
                         ${replySection}
                     </div>`;
@@ -1070,7 +1329,7 @@
             btn.disabled = true;
 
             try {
-                const res = await fetch(`${API_URL}/messages/${id}/reply`, {
+                const res = await adminFetch(`${API_URL}/messages/${id}/reply`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ replyText })
@@ -1103,7 +1362,7 @@
             if (!confirm('Resend this reply via email to the customer?')) return;
 
             try {
-                const res = await fetch(`${API_URL}/messages/${id}/reply`, {
+                const res = await adminFetch(`${API_URL}/messages/${id}/reply`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ replyText })
@@ -1127,7 +1386,17 @@
             document.getElementById(`editArea-${id}`).style.display = 'none';
         }
 
-        // ─── CUSTOM ORDERS ──────────────────────────────────
+        async function markMessageAsRead(id) {
+            try {
+                const res = await adminFetch(`${API_URL}/messages/${id}/read`, { method: 'PUT' });
+                if (res.ok) {
+                    loadMessages();
+                    showToast('Marked enquiry as read', 'success');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        // Custom Orders
         async function loadCustomOrders() {
             try {
                 const data = await fetchJSON(`${API_URL}/custom-orders`);
@@ -1152,7 +1421,7 @@
                     };
                     const statusColor = statusColors[order.status] || '#95a5a6';
                     const occasionBadge = order.occasion
-                        ? `<span class="badge special" style="margin-left:6px;font-size:11px;">${order.occasion}</span>`
+                        ? `<span class="badge special" style="margin-left:6px;font-size:11px;">${escapeAdminHtml(order.occasion)}</span>`
                         : (order.orderMode === 'special' ? '<span class="badge special" style="margin-left:6px;font-size:11px;">Special Occasion</span>' : '');
 
                     // Reference image section
@@ -1163,7 +1432,7 @@
                             : `/uploads/${order.referenceImage}`;
                         imageSection = `
                             <div style="margin:10px 0;">
-                                <a href="${imgSrc}" target="_blank" style="
+                                <a href="${escapeAdminHtml(imgSrc)}" target="_blank" style="
                                     display:inline-flex; align-items:center; gap:6px;
                                     background:#3498db; color:#fff; text-decoration:none;
                                     padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600;
@@ -1177,24 +1446,24 @@
                     const allDecorations = [order.extras, order.eventDecorations].filter(Boolean).join(', ');
                     const detailRows = `
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:#555;margin:10px 0;">
-                            <div><strong>Flavor / Base:</strong> ${order.flavor || 'N/A'}</div>
-                            <div><strong>Icing:</strong> ${order.icing || 'N/A'}</div>
-                            ${order.size ? `<div><strong>Size:</strong> ${order.size}</div>` : ''}
-                            ${order.layers ? `<div><strong>Layers:</strong> ${order.layers}</div>` : ''}
-                            ${order.tiers ? `<div><strong>Tiers:</strong> ${order.tiers}</div>` : ''}
-                            ${order.occasion ? `<div><strong>Occasion:</strong> ${order.occasion}</div>` : ''}
-                            ${order.eventDate ? `<div><strong>Event Date:</strong> ${order.eventDate}</div>` : ''}
-                            ${order.guestCount ? `<div><strong>Guests:</strong> ${order.guestCount}</div>` : ''}
-                            ${order.colorTheme ? `<div><strong>Color Theme:</strong> ${order.colorTheme}</div>` : ''}
-                            ${order.venueType ? `<div><strong>Venue:</strong> ${order.venueType}</div>` : ''}
-                            ${order.fillings ? `<div style="grid-column:1/-1;"><strong>Fillings:</strong> ${order.fillings}</div>` : ''}
-                            ${allDecorations ? `<div style="grid-column:1/-1;"><strong>Decorations &amp; Extras:</strong> ${allDecorations}</div>` : ''}
+                            <div><strong>Flavor / Base:</strong> ${escapeAdminHtml(order.flavor || 'N/A')}</div>
+                            <div><strong>Icing:</strong> ${escapeAdminHtml(order.icing || 'N/A')}</div>
+                            ${order.size ? `<div><strong>Size:</strong> ${escapeAdminHtml(order.size)}</div>` : ''}
+                            ${order.layers ? `<div><strong>Layers:</strong> ${escapeAdminHtml(order.layers)}</div>` : ''}
+                            ${order.tiers ? `<div><strong>Tiers:</strong> ${escapeAdminHtml(order.tiers)}</div>` : ''}
+                            ${order.occasion ? `<div><strong>Occasion:</strong> ${escapeAdminHtml(order.occasion)}</div>` : ''}
+                            ${order.eventDate ? `<div><strong>Event Date:</strong> ${escapeAdminHtml(order.eventDate)}</div>` : ''}
+                            ${order.guestCount ? `<div><strong>Guests:</strong> ${escapeAdminHtml(order.guestCount)}</div>` : ''}
+                            ${order.colorTheme ? `<div><strong>Color Theme:</strong> ${escapeAdminHtml(order.colorTheme)}</div>` : ''}
+                            ${order.venueType ? `<div><strong>Venue:</strong> ${escapeAdminHtml(order.venueType)}</div>` : ''}
+                            ${order.fillings ? `<div style="grid-column:1/-1;"><strong>Fillings:</strong> ${escapeAdminHtml(order.fillings)}</div>` : ''}
+                            ${allDecorations ? `<div style="grid-column:1/-1;"><strong>Decorations &amp; Extras:</strong> ${escapeAdminHtml(allDecorations)}</div>` : ''}
                         </div>`;
 
                     // Special request note
                     const reqNote = order.specialRequest
                         ? `<div style="background:#fffbf0;border-left:3px solid #f39c12;padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;color:#666;margin:6px 0;">
-                               <strong>Special Request:</strong> ${order.specialRequest}
+                               <strong>Special Request:</strong> ${escapeAdminHtml(order.specialRequest)}
                            </div>` : '';
 
                     // Price breakdown
@@ -1209,18 +1478,18 @@
                         <div class="card" id="custom-card-${order._id}">
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                                 <div>
-                                    <strong style="font-size:15px;">${order.customerName}</strong>
+                                    <strong style="font-size:15px;">${escapeAdminHtml(order.customerName)}</strong>
                                     ${occasionBadge}
                                     <br>
                                     <small style="color:#888;">${date}</small>
                                 </div>
-                                <span class="badge" id="status-badge-${order._id}" style="background:${statusColor};color:#fff;padding:5px 10px;border-radius:12px;font-size:12px;font-weight:700;">${order.status}</span>
+                                <span class="badge" id="status-badge-${order._id}" style="background:${statusColor};color:#fff;padding:5px 10px;border-radius:12px;font-size:12px;font-weight:700;">${escapeAdminHtml(order.status)}</span>
                             </div>
 
                             <div style="font-size:13px;color:#555;margin:4px 0 8px;">
-                                <a href="mailto:${order.email}" style="color:var(--primary);"><i class='fas fa-envelope' style='font-size:11px;margin-right:4px;'></i>${order.email}</a>
+                                <a href="mailto:${escapeAdminHtml(order.email)}" style="color:var(--primary);"><i class='fas fa-envelope' style='font-size:11px;margin-right:4px;'></i>${escapeAdminHtml(order.email)}</a>
                                 &nbsp;&middot;&nbsp;
-                                <a href="tel:${order.phone}" style="color:#555;"><i class='fas fa-phone' style='font-size:11px;margin-right:4px;'></i>${order.phone}</a>
+                                <a href="tel:${escapeAdminHtml(order.phone)}" style="color:#555;"><i class='fas fa-phone' style='font-size:11px;margin-right:4px;'></i>${escapeAdminHtml(order.phone)}</a>
                             </div>
 
                             ${detailRows}
@@ -1252,7 +1521,7 @@
 
         async function quickUpdateCustomStatus(id, status) {
             try {
-                const res = await fetch(`${API_URL}/custom-orders/${id}/status`, {
+                const res = await adminFetch(`${API_URL}/custom-orders/${id}/status`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status })
@@ -1275,7 +1544,7 @@
         async function updateCustomStatus(id) {
             const status = document.getElementById(`customStatus-${id}`).value;
             try {
-                const res = await fetch(`${API_URL}/custom-orders/${id}/status`, {
+                const res = await adminFetch(`${API_URL}/custom-orders/${id}/status`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status })
@@ -1292,7 +1561,7 @@
             } catch (e) { console.error(e); showToast('Update failed', 'error'); }
         }
 
-        // ─── ANALYTICS ──────────────────────────────────────────
+        // Analytics
         async function loadAnalytics() {
             try {
                 const data = await fetchJSON(`${API_URL}/analytics`);
@@ -1304,8 +1573,7 @@
             } catch (e) { console.error('Error loading analytics:', e); }
         }
 
-        // ─── INIT ───────────────────────────────────────────
-        document.addEventListener('DOMContentLoaded', () => {
+        function loadAllAdminData() {
             loadAnalytics();
             loadMenu();
             loadOrders();
@@ -1313,6 +1581,82 @@
             loadPromos();
             loadUsers();
             loadCustomOrders();
+        }
+
+        async function verifyExistingAdminSession() {
+            const token = getAdminToken();
+            if (!token) {
+                showLoginScreen();
+                return;
+            }
+            try {
+                const data = await fetchJSON(`${API_URL}/me`);
+                if (data.success && data.user) {
+                    setAdminSession(token, data.user);
+                    showAdminDashboard(data.user);
+                    loadAllAdminData();
+                } else {
+                    clearAdminSession();
+                    showLoginScreen();
+                }
+            } catch {
+                clearAdminSession();
+                showLoginScreen();
+            }
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            const togglePwdBtn = document.getElementById('toggle-admin-password');
+            const pwdInput = document.getElementById('admin-login-password');
+            if (togglePwdBtn && pwdInput) {
+                togglePwdBtn.addEventListener('click', () => {
+                    const hidden = pwdInput.type === 'password';
+                    pwdInput.type = hidden ? 'text' : 'password';
+                    togglePwdBtn.innerHTML = hidden
+                        ? '<i class="fas fa-eye-slash"></i>'
+                        : '<i class="fas fa-eye"></i>';
+                });
+            }
+
+            const loginForm = document.getElementById('adminLoginForm');
+            if (loginForm) {
+                loginForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById('admin-login-email').value.trim();
+                    const password = document.getElementById('admin-login-password').value;
+                    const submitBtn = document.getElementById('admin-login-btn');
+
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Signing in...';
+
+                    try {
+                        const res = await fetch(`${API_URL}/login`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email, password })
+                        });
+                        const data = await res.json();
+
+                        if (res.ok && data.success && data.token) {
+                            setAdminSession(data.token, data.user);
+                            loginForm.reset();
+                            showAdminDashboard(data.user);
+                            loadAllAdminData();
+                            showToast(`Welcome, ${data.user?.name || 'Admin'}`, 'success');
+                        } else {
+                            showLoginScreen(data.message || 'Invalid admin credentials');
+                        }
+                    } catch {
+                        showLoginScreen('Could not reach server. Please ensure the backend is running.');
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Sign In';
+                    }
+                });
+            }
+
+            verifyExistingAdminSession();
         });
     </script>
 </body>

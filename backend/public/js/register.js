@@ -271,7 +271,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const submitBtn = document.querySelector('.btn-register:not([style*="display: none"])');
         const spinner = submitBtn.querySelector('.btn-spinner');
         
-        // 1. Disable button to prevent double-clicks
         submitBtn.disabled = true;
         if (spinner) spinner.style.display = 'block';
         
@@ -303,7 +302,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (data.token) {
-                localStorage.removeItem('cloudbake_viewed_products');
                 localStorage.setItem('cloudbakes_token', data.token);
                 localStorage.setItem('cloudbakes_user', JSON.stringify({
                     _id: data._id,

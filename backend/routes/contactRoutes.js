@@ -1,6 +1,5 @@
 const express = require('express');
 const router  = express.Router();
-// 1. Remove the email service and import the database model instead
 const Message = require('../models/Message');
 const connectDB = require('../config/db');
 
@@ -27,7 +26,6 @@ router.post('/', async (req, res) => {
             message: subject ? `[Subject: ${subject}] ${message.trim()}` : message.trim()
         });
 
-        // 3. Save it directly to MongoDB
         await newMessage.save();
 
         res.status(200).json({

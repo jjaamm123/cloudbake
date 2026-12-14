@@ -235,32 +235,4 @@ router.put('/password', protect, async (req, res) => {
     }
 });
 
-router.post('/update-points', protect, async (req, res) => {
-    try {
-        const { totalPrice } = req.body;
-        if (!totalPrice || totalPrice <= 0)
-            return res.status(400).json({ message: 'Invalid totalPrice' });
-
-        const user = await User.findById(req.user._id);
-        if (!user) return res.status(404).json({ message: 'User not found' });
-
-        const pointsEarned = Math.floor(totalPrice / 10);
-        user.points += pointsEarned;
-        user.tier    = getTierFromPoints(user.points);
-        await user.save();
-
-        const progress = pointsToNextTier(user.points);
-        res.json({
-            points:       user.points,
-            tier:         user.tier,
-            pointsEarned,
-            nextTier:     progress?.next   || null,
-            pointsNeeded: progress?.needed || 0
-        });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Server Error' });
-    }
-});
-
 module.exports = router;

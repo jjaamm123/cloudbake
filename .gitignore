@@ -33,9 +33,20 @@ backend/uploads/
 .idea/
 .vscode/
 
-# Diagram Backups
-diagrams/*.bkp
+# Diagrams & Non-Code Deliverables
+diagrams/
+docs/
+*.drawio
 *.drawio.bkp
+*.puml
+*.docx
+*.doc
+*.pdf
+*.xlsx
+*.pptx
+
+# Test Output
+backend/test-artifacts/
 
 # Agents & AI Tooling
 .agents/

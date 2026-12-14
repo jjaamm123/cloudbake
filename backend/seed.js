@@ -12,16 +12,14 @@ const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI || 'mongodb:/
 const seedDatabase = async () => {
     try {
         await mongoose.connect(MONGO_URI);
-        console.log('✅ Connected to MongoDB');
+        console.log('Connected to MongoDB');
 
-        // 1. Wipe collections
-        console.log('🗑️ Wiping existing data...');
+        console.log('Wiping existing data...');
         await User.deleteMany();
         await Product.deleteMany();
         await Order.deleteMany();
 
-        // 2. Seed Users
-        console.log('👥 Seeding users...');
+        console.log('Seeding users...');
         const adminUser = await User.create({
             name: 'CloudBake Admin',
             email: 'admin@cloudbake.com',
@@ -36,8 +34,7 @@ const seedDatabase = async () => {
             role: 'customer'
         });
 
-        // 3. Seed Products
-        console.log('🍰 Seeding products...');
+        console.log('Seeding products...');
         const products = await Product.insertMany([
             {
                 name: 'Classic Chocolate Cake',
@@ -121,8 +118,7 @@ const seedDatabase = async () => {
             }
         ]);
 
-        // 4. Seed Orders
-        console.log('📦 Seeding orders...');
+        console.log('Seeding orders...');
         await Order.insertMany([
             {
                 user: customerUser._id,
@@ -194,10 +190,10 @@ const seedDatabase = async () => {
             }
         ]);
 
-        console.log('🎉 Seeding Complete!');
+        console.log('Seeding Complete.');
         process.exit();
     } catch (error) {
-        console.error('❌ Seeding Error:', error);
+        console.error('Seeding Error:', error);
         process.exit(1);
     }
 };

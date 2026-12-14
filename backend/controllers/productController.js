@@ -7,25 +7,15 @@ const jwt = require('jsonwebtoken');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const connectDB = require('../config/db');
 
-// ─── GET ALL PRODUCTS ─────────────────────────────────────────────────────────
-
 const getAllProducts = async (req, res) => {
     try {
-        // Guarantee the DB is ready before querying.
-        // connectDB() is idempotent: warm Lambdas return immediately, cold starts
-        // await the cached Promise, and concurrent requests share the same Promise.
         await connectDB();
 
         const products = await Product.find({});
-        // Cache at Vercel's edge for 1 hour; serve stale for up to 24 h while
-        // the edge silently revalidates in the background (stale-while-revalidate).
-        // This eliminates cold-start wait times for every visitor after the first.
         res.set('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
         res.json(products);
     } catch (error) {
         console.error('getAllProducts error:', error);
-        // Surface DB connection failures as 503 so clients/monitors can distinguish
-        // them from generic 500 application errors.
         if (
             error.name === 'MongoNetworkError' ||
             error.name === 'MongooseServerSelectionError' ||
@@ -37,12 +27,6 @@ const getAllProducts = async (req, res) => {
     }
 };
 
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
-
-/**
- * Regex fallback: searches name, description, and category fields
- * case-insensitively. Returns matching available products.
- */
 async function regexFallback(query) {
     const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     return Product.find({
@@ -65,7 +49,7 @@ const AI_TIMEOUT_MS = 7000; // 7 seconds
 async function queryGeminiForIds(userQuery, catalog) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'your_key_here') {
-        throw new Error('GEMINI_API_KEY not configured — falling back to regex search.');
+        throw new Error('GEMINI_API_KEY not configured - falling back to regex search.');
     }
 
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -100,7 +84,7 @@ Rules:
     try {
         ids = JSON.parse(text);
     } catch {
-        // Sometimes the model wraps in a code block despite responseMimeType — strip it
+        // Strip markdown code fences if present
         const match = text.match(/\[[\s\S]*\]/);
         if (!match) throw new Error('Gemini returned unparseable response');
         ids = JSON.parse(match[0]);
@@ -111,25 +95,16 @@ Rules:
     return ids.filter((id) => typeof id === 'string');
 }
 
-// ─── SEARCH PRODUCTS ──────────────────────────────────────────────────────────
-
-/**
- * @route   GET /api/products/search?q=...
- * @desc    AI-powered semantic product search with regex fallback
- * @access  Public
- */
 const searchProducts = async (req, res) => {
-    // Guarantee the DB is ready before any query branch runs.
     try {
         await connectDB();
     } catch (error) {
-        console.error('searchProducts – DB connection error:', error);
+        console.error('searchProducts - DB connection error:', error);
         return res.status(503).json({ message: 'Service Unavailable: Database connection failed' });
     }
 
     const query = (req.query.q || '').trim();
 
-    // Empty query → return all available products
     if (!query) {
         try {
             const products = await Product.find({ isAvailable: { $ne: false } });
@@ -139,7 +114,6 @@ const searchProducts = async (req, res) => {
         }
     }
 
-    // ── Step 1: Build the AI catalog (lightweight projection) ──────────────
     let allProducts;
     try {
         allProducts = await Product.find(
@@ -151,7 +125,6 @@ const searchProducts = async (req, res) => {
         return res.status(500).json({ message: 'Server Error' });
     }
 
-    // ── Step 2: Try AI search ──────────────────────────────────────────────
     let mode = 'ai';
     let resultProducts = [];
 
@@ -166,21 +139,17 @@ const searchProducts = async (req, res) => {
         const rankedIds = await queryGeminiForIds(query, catalog);
 
         if (rankedIds.length === 0) {
-            // AI found nothing — return empty with ai mode so frontend can show "no results"
             return res.json({ products: [], mode: 'ai' });
         }
 
-        // Fetch full product docs for the returned IDs, preserving AI-ranked order
         const fullProducts = await Product.find({ _id: { $in: rankedIds } }).lean();
-        // Re-order to match AI ranking
         const productMap = new Map(fullProducts.map((p) => [p._id.toString(), p]));
         resultProducts = rankedIds
             .map((id) => productMap.get(id))
-            .filter(Boolean); // Drop any IDs that didn't resolve
+            .filter(Boolean);
 
     } catch (aiError) {
-        // ── Step 3: Regex fallback ─────────────────────────────────────────
-        console.warn(`⚠️  AI search failed ("${query}"), using regex fallback. Reason: ${aiError.message}`);
+        console.warn(`AI search failed ("${query}"), using regex fallback. Reason: ${aiError.message}`);
         mode = 'fallback';
         try {
             resultProducts = await regexFallback(query);
@@ -192,8 +161,6 @@ const searchProducts = async (req, res) => {
 
     return res.json({ products: resultProducts, mode });
 };
-
-// ─── PERSONALIZED RECOMMENDATIONS (AI & ALGORITHMIC) ──────────────────────────
 
 function isProductInStock(product) {
     if (product.isAvailable === false) return false;
@@ -474,7 +441,7 @@ const getPersonalizedRecommendations = async (req, res) => {
             let tag = 'Popular';
 
             if (!isReturningUser) {
-                // ── STAGE 1: First-time user -> Recommend global Best-Sellers ──
+                // Stage 1: Cold-start fallback to global best-sellers
                 score = bestSellerScore + cartPairingBoost;
 
                 if (stats.unitsSold > 0) {
@@ -496,7 +463,7 @@ const getPersonalizedRecommendations = async (req, res) => {
                     reason = `Customer favorite in ${p.category}`;
                 }
             } else {
-                // ── STAGE 2: Repeat customer -> Progressive personalization from past orders ──
+                // Stage 2: Personalized score from past orders and reviews
                 const hist = productPurchaseHistory.get(pid);
                 const catAffinity = categoryScores[p.category] || 0;
                 const coScore = userCoPurchaseScores.get(pid) || 0;
@@ -605,8 +572,6 @@ const getPersonalizedRecommendations = async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error generating recommendations' });
     }
 };
-
-// ─── PRODUCT RATING AND REVIEWS ───────────────────────────────────────────────
 
 function escapeRegex(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -732,7 +697,7 @@ const addOrUpdateReview = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Product not found' });
         }
 
-        // 1. Verified Purchase Check: Must have a completed or active order containing this product
+        // Verify customer has a non-cancelled order containing this item
         const purchase = await Order.findOne({
             user: userId,
             status: { $in: ['Processing', 'Confirmed', 'Out for Delivery', 'Delivered'] },
@@ -749,7 +714,7 @@ const addOrUpdateReview = async (req, res) => {
             });
         }
 
-        // 2. Create or update the review
+        // Upsert review
         let review = await Review.findOne({ product: productId, user: userId });
         const isUpdate = Boolean(review);
 
@@ -768,7 +733,7 @@ const addOrUpdateReview = async (req, res) => {
             });
         }
 
-        // 3. Automatically calculate and update the average product rating in the database
+        // Recalculate average rating
         const allReviews = await Review.find({ product: productId });
         const numReviews = allReviews.length;
         const totalRatingSum = allReviews.reduce((sum, r) => sum + r.rating, 0);
@@ -791,8 +756,6 @@ const addOrUpdateReview = async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error submitting review' });
     }
 };
-
-// ─── EXPORTS ──────────────────────────────────────────────────────────────────
 
 module.exports = {
     getAllProducts,

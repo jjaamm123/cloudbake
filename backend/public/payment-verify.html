@@ -26,7 +26,7 @@
             margin: 0 auto;
         }
 
-        /* ── Loading / Standard Status Card ────────────────────────────── */
+        /* Loading / Standard Status Card */
         .status-card {
             background: white;
             border-radius: 20px;
@@ -62,7 +62,7 @@
             to   { transform: rotate(360deg); }
         }
 
-        /* ── Official Khalti Digital Receipt ───────────────────────────── */
+        /* Official Khalti Digital Receipt */
         .receipt-card {
             background: #ffffff;
             border-radius: 20px;
@@ -147,7 +147,7 @@
             font-size: 14px;
         }
 
-        /* ── Receipt Body ──────────────────────────────────────────────── */
+        /* Receipt Body */
         .receipt-body {
             padding: 32px;
         }
@@ -218,7 +218,7 @@
             line-height: 1.5;
         }
 
-        /* ── Products Table ────────────────────────────────────────────── */
+        /* Products Table */
         .items-table-title {
             font-size: 15px;
             font-weight: 700;
@@ -265,7 +265,7 @@
             font-weight: 500;
         }
 
-        /* ── Summary / Totals ──────────────────────────────────────────── */
+        /* Summary / Totals */
         .receipt-summary {
             max-width: 300px;
             margin-left: auto;
@@ -287,7 +287,7 @@
             color: #5C2D91;
         }
 
-        /* ── Receipt Watermark Footer ──────────────────────────────────── */
+        /* Receipt Watermark Footer */
         .receipt-footer-watermark {
             text-align: center;
             padding-top: 20px;
@@ -297,7 +297,7 @@
             line-height: 1.6;
         }
 
-        /* ── Actions ───────────────────────────────────────────────────── */
+        /* Actions */
         .receipt-actions {
             display: flex;
             justify-content: center;
@@ -346,7 +346,7 @@
             background: #e4e4e4;
         }
 
-        /* ── Post-Purchase Recommendations Section ─────────────────────── */
+        /* Post-Purchase Recommendations Section */
         .recommendations-section {
             background: white;
             border-radius: 20px;
@@ -452,7 +452,7 @@
         }
         .rec-add-btn:hover { background: #ff7522; }
 
-        /* ── Print Stylesheet ─────────────────────────────────────────── */
+        /* Print Stylesheet */
         @media print {
             body {
                 background: white !important;
@@ -551,9 +551,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         showError('Payment Cancelled', 'You cancelled the payment on Khalti. Your order remains saved in your account history.');
         // Notify backend to update order status
         try {
+            const cancelHeaders = { 'Content-Type': 'application/json' };
+            if (token) cancelHeaders['Authorization'] = `Bearer ${token}`;
             await fetch('/api/khalti/verify', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: cancelHeaders,
                 body: JSON.stringify({ pidx, orderId: savedOrderId })
             });
         } catch (e) {}
@@ -612,19 +614,28 @@ document.addEventListener('DOMContentLoaded', async () => {
         statusActions.style.display = 'flex';
     }
 
-    // ── Render Khalti Payment Receipt ──────────────────────────────────
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Render Khalti Payment Receipt
     function renderKhaltiReceipt(data) {
         const order = data.order || {};
         const items = order.orderItems || [];
         const shipping = order.shippingAddress || {};
 
-        const customerName  = shipping.name  || 'Valued Customer';
-        const customerPhone = shipping.phone || mobileParam || '—';
-        const customerEmail = (order.user && order.user.email) || '—';
-        const addressStr    = [shipping.address, shipping.city, shipping.postalCode].filter(Boolean).join(', ') || 'Kathmandu, Nepal';
+        const customerName  = escapeHtml(shipping.name  || 'Valued Customer');
+        const customerPhone = escapeHtml(shipping.phone || mobileParam || '—');
+        const customerEmail = escapeHtml((order.user && order.user.email) || '—');
+        const addressStr    = escapeHtml([shipping.address, shipping.city, shipping.postalCode].filter(Boolean).join(', ') || 'Kathmandu, Nepal');
 
-        const finalTxnId = data.transactionId || transactionId || order.khaltiTransactionId || 'TXN-' + Math.random().toString(36).substring(2, 10).toUpperCase();
-        const finalPidx  = pidx || order.khaltiPidx || '—';
+        const finalTxnId = escapeHtml(data.transactionId || transactionId || order.khaltiTransactionId || 'TXN-' + Math.random().toString(36).substring(2, 10).toUpperCase());
+        const finalPidx  = escapeHtml(pidx || order.khaltiPidx || '—');
 
         // Calculate amounts (total is in NPR)
         const totalPaidNPR = data.amount
@@ -641,12 +652,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         let itemsRows = '';
         if (items.length > 0) {
             itemsRows = items.map(it => {
-                const variantTag = it.variant ? `<span class="item-variant-tag">${it.variant}</span>` : '';
+                const variantTag = it.variant ? `<span class="item-variant-tag">${escapeHtml(it.variant)}</span>` : '';
                 const lineTotal = (Number(it.price) * Number(it.qty)).toFixed(0);
                 return `
                     <tr>
                         <td>
-                            <strong>${it.name}</strong>${variantTag}
+                            <strong>${escapeHtml(it.name)}</strong>${variantTag}
                         </td>
                         <td class="text-right">Rs ${Number(it.price).toFixed(0)}</td>
                         <td class="text-right">${it.qty}</td>
@@ -800,7 +811,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         receiptContainer.style.display = 'block';
     }
 
-    // ── Load Post-Purchase Related Recommendations ─────────────────────
+    // Load Post-Purchase Related Recommendations
     async function loadPostPurchaseRecommendations() {
         try {
             const token = localStorage.getItem('cloudbakes_token');

@@ -1,12 +1,9 @@
 /**
- * Loyalty Tier Utility — CloudBake
- * Centralised tier logic used by auth routes, order routes, and admin.
- *
- * Thresholds (keeping existing):
- *   Bronze   :    0 – 499
- *   Silver   :  500 – 1 499
- *   Gold     : 1 500 – 2 999
- *   Platinum : 3 000+
+ * Loyalty tier thresholds:
+ *   Bronze   : 0 - 499
+ *   Silver   : 500 - 1,499
+ *   Gold     : 1,500 - 2,999
+ *   Platinum : 3,000+
  */
 
 function getTierFromPoints(points) {

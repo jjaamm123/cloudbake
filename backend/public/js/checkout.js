@@ -37,7 +37,6 @@ class CheckoutManager {
 
     async prefillContactInfo() {
         const userData = this.safeParseJSON(localStorage.getItem('cloudbakes_user'))
-                      || this.safeParseJSON(localStorage.getItem('cloudbakeUser'))
                       || {};
 
         const nameEl    = document.getElementById('contact-name');
@@ -425,7 +424,7 @@ class CheckoutManager {
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || 'Order failed. Please try again.');
 
-            // ── Khalti Payment Flow ──────────────────────────────────
+            // Khalti Payment Flow
             if (this.selectedPaymentMethod === 'Khalti') {
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting to Khalti…';
 
@@ -478,7 +477,7 @@ class CheckoutManager {
                 }
             }
 
-            // ── COD / Default Flow ───────────────────────────────────
+            // COD / Default Flow
             this.clearCart();
             this.saveContactInfo(name, phone, street, city, zip);
 

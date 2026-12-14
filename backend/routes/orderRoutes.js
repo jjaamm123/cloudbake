@@ -1,16 +1,37 @@
-const express      = require('express');
-const router       = express.Router();
-const Order        = require('../models/order');
-const CustomOrder  = require('../models/CustomOrder');
-const User         = require('../models/user');
-const Product      = require('../models/product');
-const upload       = require('../middleware/upload');
-const { protect } = require('../middleware/authMiddleware');
-const { sendOrderConfirmationEmail } = require('../utils/emailService');
-const { getTierFromPoints } = require('../utils/loyalty');
-const connectDB    = require('../config/db');
+const express = require('express');
+const router = express.Router();
+const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
+const Order = require('../models/order');
+const CustomOrder = require('../models/CustomOrder');
+const User = require('../models/user');
+const Promo = require('../models/Promo');
+const upload = require('../middleware/upload');
+const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { sendOrderConfirmationEmail, sendCustomOrderEmail } = require('../utils/emailService');
+const connectDB = require('../config/db');
+const { computeCustomCakePricing } = require('../utils/customCakePricing');
+const {
+    resolveAndPriceOrderItems,
+    decrementOrderStockAtomic,
+    restoreOrderStock,
+    awardOrderLoyaltyPoints,
+    revokeOrderLoyaltyPoints,
+    applyOrderStatusTransition
+} = require('../utils/orderHelpers');
 
-// ── POST /api/orders/custom  (Custom Cake Maker submission) ────
+function getOptionalUserId(req) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+    try {
+        const token = authHeader.split(' ')[1];
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
+        return decoded?.id || null;
+    } catch {
+        return null;
+    }
+}
+
 router.post('/custom', upload.single('referenceImage'), async (req, res) => {
     try {
         await connectDB();
@@ -19,138 +40,164 @@ router.post('/custom', upload.single('referenceImage'), async (req, res) => {
             orderMode,
             flavor, size, layers, icing, fillings, extras,
             occasion, tiers, eventDate, guestCount, colorTheme, venueType, eventDecorations,
-            specialRequest,
-            basePrice, upgradesTotal, finalPrice
+            specialRequest
         } = req.body;
 
-        // Basic validation
         if (!customerName || !email || !phone) {
             return res.status(400).json({ success: false, message: 'Customer name, email, and phone are required.' });
         }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+            return res.status(400).json({ success: false, message: 'Please provide a valid email address.' });
+        }
 
+        const pricing = computeCustomCakePricing({ flavor, size, layers, tiers, icing, fillings, extras });
         const imageFilename = req.file ? req.file.path : '';
+        const optionalUserId = getOptionalUserId(req);
 
         const customOrder = new CustomOrder({
-            customerName, email, phone,
+            ...(optionalUserId ? { user: optionalUserId } : {}),
+            customerName: String(customerName).trim(),
+            email: String(email).trim(),
+            phone: String(phone).trim(),
             orderMode: orderMode || 'unified',
-            flavor:     flavor     || 'Not specified',
-            size:       size       || '8"',
-            layers:     layers     || '2',
-            icing:      icing      || 'Not specified',
-            fillings:   fillings   || '',
-            extras:     extras     || '',
-            occasion:   occasion   || '',
-            tiers:      tiers      || '1',
-            eventDate:  eventDate  || '',
+            flavor: flavor || 'Not specified',
+            size: size || '8"',
+            layers: layers || '2',
+            icing: icing || 'Not specified',
+            fillings: fillings || '',
+            extras: extras || '',
+            occasion: occasion || '',
+            tiers: tiers || '1',
+            eventDate: eventDate || '',
             guestCount: guestCount || '',
             colorTheme: colorTheme || '',
-            venueType:  venueType  || '',
+            venueType: venueType || '',
             eventDecorations: eventDecorations || '',
             specialRequest: specialRequest || '',
             referenceImage: imageFilename,
-            basePrice:      parseFloat(basePrice)     || 0,
-            upgradesTotal:  parseFloat(upgradesTotal)  || 0,
-            finalPrice:     parseFloat(finalPrice)     || 0,
+            basePrice: pricing.basePrice,
+            upgradesTotal: pricing.upgradesTotal,
+            finalPrice: pricing.finalPrice,
             status: 'Pending'
         });
 
         const saved = await customOrder.save();
+
+        sendCustomOrderEmail({
+            to: saved.email,
+            customerName: saved.customerName,
+            orderId: saved._id,
+            flavor: saved.flavor,
+            size: saved.size,
+            layers: saved.layers,
+            tiers: saved.tiers,
+            icing: saved.icing,
+            fillings: saved.fillings,
+            extras: saved.extras,
+            finalPrice: saved.finalPrice,
+            status: saved.status,
+            isStatusUpdate: false
+        }).catch(err => console.error('Custom order receipt email failed:', err));
+
         res.status(201).json({ success: true, data: saved });
     } catch (error) {
+        const statusCode = error.statusCode || 500;
         console.error('Custom order submission error:', error);
-        res.status(500).json({ success: false, message: error.message || 'Server Error' });
+        res.status(statusCode).json({ success: false, message: error.message || 'Server Error' });
+    }
+});
+
+router.get('/custom/my', protect, async (req, res) => {
+    try {
+        await connectDB();
+        const orders = await CustomOrder.find({
+            $or: [{ user: req.user._id }, { email: req.user.email }]
+        }).sort({ createdAt: -1 });
+        return res.json({ success: true, orders });
+    } catch (error) {
+        console.error('Custom order history error:', error);
+        return res.status(500).json({ success: false, message: 'Server Error' });
     }
 });
 
 router.post('/', protect, async (req, res) => {
-    const { orderItems, shippingAddress, paymentMethod, totalPrice, promoCode, discount } = req.body;
-
-    if (!orderItems || orderItems.length === 0)
-        return res.status(400).json({ message: 'No order items' });
+    const { orderItems, shippingAddress, paymentMethod, promoCode } = req.body;
 
     try {
         await connectDB();
-        // Validate stock per item, using the correct stock field based on variant
-        for (const item of orderItems) {
-            let product;
-            if (item.product && item.product.match(/^[0-9a-fA-F]{24}$/)) {
-                product = await Product.findById(item.product);
-            } else {
-                product = await Product.findOne({ name: item.name });
-            }
 
-            if (!product) {
-                return res.status(400).json({ message: `Product ${item.name} not found in database.` });
-            }
+        const { resolvedItems, subtotal } = await resolveAndPriceOrderItems(orderItems);
+        const normalizedMethod = paymentMethod === 'Khalti' ? 'Khalti' : 'COD';
 
-            // Select the correct available stock based on the variant sent from the cart
-            let availableStock;
-            if (item.variant === 'piece') {
-                availableStock = product.pieceStock;
-            } else if (item.variant === 'whole') {
-                availableStock = product.wholeStock;
-            } else {
-                availableStock = product.stock; // legacy fallback
+        let appliedPromoCode = '';
+        let appliedDiscount = 0;
+        const rawPromo = promoCode ? String(promoCode).trim().toUpperCase() : '';
+        if (rawPromo) {
+            const promo = await Promo.findOne({ code: rawPromo });
+            if (!promo) {
+                return res.status(400).json({ message: 'Promo code not found' });
             }
-
-            if (availableStock < item.qty) {
+            if (!promo.isActive) {
+                return res.status(400).json({ message: 'This promo code is no longer active' });
+            }
+            if (new Date() > new Date(promo.expirationDate)) {
+                return res.status(400).json({ message: 'This promo code has expired' });
+            }
+            if (subtotal < promo.minimumSpend) {
                 return res.status(400).json({
-                    message: `Not enough stock for ${product.name}${item.variant ? ` (${item.variant})` : ''}. Only ${availableStock} available.`
+                    message: `Minimum spend of NPR ${promo.minimumSpend} required for promo ${promo.code}`
                 });
             }
-
-            // Assign the correct ObjectId to item.product in case it was missing
-            item.product = product._id;
+            appliedPromoCode = promo.code;
+            appliedDiscount = promo.discountPercentage;
         }
+
+        const deliveryFee = 100;
+        const tax = subtotal * 0.13;
+        const gross = subtotal + deliveryFee + tax;
+        const discountAmount = appliedDiscount > 0 ? Math.round(gross * (appliedDiscount / 100)) : 0;
+        const serverTotalPrice = Math.round(gross - discountAmount);
+
+        await decrementOrderStockAtomic(resolvedItems);
 
         const order = new Order({
             user: req.user._id,
-            orderItems,
+            orderItems: resolvedItems,
             shippingAddress,
-            paymentMethod,
-            totalPrice,
-            promoCode: promoCode || '',
-            discount:  discount  || 0,
-            status:    'Processing'
+            paymentMethod: normalizedMethod,
+            totalPrice: serverTotalPrice,
+            promoCode: appliedPromoCode,
+            discount: appliedDiscount,
+            status: 'Processing'
         });
 
-        const createdOrder = await order.save();
-
-        // Decrement the correct stock field based on the item's variant
-        for (const item of orderItems) {
-            let stockField;
-            if (item.variant === 'piece') {
-                stockField = 'pieceStock';
-            } else if (item.variant === 'whole') {
-                stockField = 'wholeStock';
-            } else {
-                stockField = 'stock'; // legacy fallback
-            }
-            await Product.findByIdAndUpdate(item.product, {
-                $inc: { [stockField]: -item.qty }
-            });
+        let createdOrder;
+        try {
+            createdOrder = await order.save();
+        } catch (saveErr) {
+            await restoreOrderStock(order);
+            throw saveErr;
         }
 
-        // Award loyalty points
+        // Persist shipping defaults and award COD points immediately (Khalti awards once verified)
         try {
-            const pointsEarned = Math.floor(totalPrice / 10);
-            const user = await User.findById(req.user._id);
-            if (user) {
-                user.points += pointsEarned;
-                user.tier    = getTierFromPoints(user.points);
+            if (normalizedMethod !== 'Khalti') {
+                await awardOrderLoyaltyPoints(createdOrder);
+                await createdOrder.save();
+            }
 
-                // Also update user's saved shipping info for future autofill
-                if (shippingAddress) {
+            if (shippingAddress) {
+                const user = await User.findById(req.user._id);
+                if (user) {
                     if (shippingAddress.phone) user.phone = shippingAddress.phone;
                     if (shippingAddress.address) user.address = shippingAddress.address;
                     if (shippingAddress.city) user.city = shippingAddress.city;
                     if (shippingAddress.postalCode) user.postalCode = shippingAddress.postalCode;
+                    await user.save();
                 }
-
-                await user.save();
             }
-        } catch (pointsError) {
-            console.error('Points / user update failed:', pointsError);
+        } catch (userSyncErr) {
+            console.error('Points / user update failed:', userSyncErr);
         }
 
         try {
@@ -164,23 +211,24 @@ router.post('/', protect, async (req, res) => {
                 ].filter(Boolean).join(', ');
 
                 sendOrderConfirmationEmail({
-                    to:            user.email,
-                    name:          user.name,
-                    orderId:       createdOrder._id,
-                    items:         orderItems,
-                    total:         totalPrice,
-                    paymentMethod: paymentMethod || 'COD',
-                    address:       addressStr   || 'Not provided'
+                    to: user.email,
+                    name: user.name,
+                    orderId: createdOrder._id,
+                    items: resolvedItems,
+                    total: serverTotalPrice,
+                    paymentMethod: normalizedMethod,
+                    address: addressStr || 'Not provided'
                 }).catch(err => console.error('Order confirmation email failed:', err));
             }
         } catch (emailErr) {
             console.error('Order email prep failed:', emailErr);
         }
 
-        res.status(201).json(createdOrder);
+        return res.status(201).json(createdOrder);
     } catch (error) {
+        const statusCode = error.statusCode || 500;
         console.error(error);
-        res.status(500).json({ message: 'Server Error' });
+        return res.status(statusCode).json({ message: error.message || 'Server Error' });
     }
 });
 
@@ -200,55 +248,52 @@ router.get('/', protect, async (req, res) => {
 router.get('/:id', protect, async (req, res) => {
     try {
         await connectDB();
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid order ID' });
+        }
         const order = await Order.findById(req.params.id)
             .populate('user', 'name email');
 
-        if (order) res.json(order);
-        else       res.status(404).json({ message: 'Order not found' });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+
+        const ownerId = order.user && (order.user._id || order.user).toString();
+        if (req.user.role !== 'admin' && ownerId !== req.user._id.toString()) {
+            return res.status(403).json({ message: 'Not authorized to view this order' });
+        }
+
+        return res.json(order);
     } catch (error) {
         console.error(error);
-        res.status(500).json({ message: 'Server Error' });
+        return res.status(500).json({ message: 'Server Error' });
     }
 });
 
-// ── CANCEL ORDER (Customer) ─────────────────────────────
+// Customer cancellation (only while Processing)
 router.put('/:id/cancel', protect, async (req, res) => {
     try {
         await connectDB();
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid order ID' });
+        }
         const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ message: 'Order not found' });
 
-        // Ensure the order belongs to this user (or user is admin)
-        if (order.user && order.user.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+        if ((!order.user || order.user.toString() !== req.user._id.toString()) && req.user.role !== 'admin') {
             return res.status(403).json({ message: 'Not authorized to cancel this order' });
         }
 
-        // Only allow cancellation if status is 'Processing'
         if (order.status !== 'Processing') {
-            return res.status(400).json({ 
-                message: `Cannot cancel order. Current status: "${order.status}". Only orders in "Processing" status can be cancelled.` 
+            return res.status(400).json({
+                message: `Cannot cancel order. Current status: "${order.status}". Only orders in "Processing" status can be cancelled.`
             });
         }
 
         order.status = 'Cancelled';
         order.isDelivered = false;
-
-        // Restore stock for each item
-        for (const item of order.orderItems) {
-            let stockField;
-            if (item.variant === 'piece') {
-                stockField = 'pieceStock';
-            } else if (item.variant === 'whole') {
-                stockField = 'wholeStock';
-            } else {
-                stockField = 'stock';
-            }
-            if (item.product) {
-                await Product.findByIdAndUpdate(item.product, {
-                    $inc: { [stockField]: item.qty }
-                });
-            }
-        }
+        await restoreOrderStock(order);
+        await revokeOrderLoyaltyPoints(order);
 
         const updatedOrder = await order.save();
         res.json({ success: true, message: 'Order cancelled successfully', order: updatedOrder });
@@ -258,46 +303,21 @@ router.put('/:id/cancel', protect, async (req, res) => {
     }
 });
 
-// ── UPDATE ORDER STATUS (Admin) ─────────────────────────────
-router.put('/:id/status', protect, async (req, res) => {
-    const { status } = req.body;
+router.put('/:id/status', protect, adminOnly, async (req, res) => {
     try {
         await connectDB();
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: 'Invalid order ID' });
+        }
         const order = await Order.findById(req.params.id);
         if (!order) return res.status(404).json({ message: 'Order not found' });
 
-        order.status = status;
-
-        if (status === 'Delivered') {
-            order.isDelivered = true;
-            order.deliveredAt = new Date();
-
-            // Award loyalty points when delivered (1 point per 10 NPR)
-            if (order.user) {
-                try {
-                    const user = await User.findById(order.user);
-                    if (user) {
-                        const pointsEarned = Math.floor(order.totalPrice / 10);
-                        user.points += pointsEarned;
-                        user.tier = getTierFromPoints(user.points);
-                        await user.save();
-                        console.log(`✅ Awarded ${pointsEarned} points to user ${user.email} (now ${user.points} pts, tier: ${user.tier})`);
-                    }
-                } catch (pointsErr) {
-                    console.error('Points update on delivery failed:', pointsErr);
-                }
-            }
-        }
-
-        if (status === 'Cancelled') {
-            order.isDelivered = false;
-        }
-
-        const updatedOrder = await order.save();
-        res.json(updatedOrder);
+        const updatedOrder = await applyOrderStatusTransition(order, req.body.status);
+        return res.json(updatedOrder);
     } catch (error) {
+        const statusCode = error.statusCode || 500;
         console.error(error);
-        res.status(500).json({ message: 'Server Error' });
+        return res.status(statusCode).json({ message: error.message || 'Server Error' });
     }
 });
 

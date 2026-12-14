@@ -1,11 +1,18 @@
+function escapeDashHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
 
     const API   = '/api';
     const token = localStorage.getItem('cloudbakes_token');
 
-    const userData = safeParseJSON(localStorage.getItem('cloudbakes_user'))
-                  || safeParseJSON(localStorage.getItem('cloudbakeUser'))
-                  || {};
+    const userData = safeParseJSON(localStorage.getItem('cloudbakes_user')) || {};
 
     if (!token) {
         localStorage.setItem('redirectAfterLogin', 'dashboard.html');
@@ -69,7 +76,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else {
             localStorage.removeItem('cloudbakes_token');
             localStorage.removeItem('cloudbakes_user');
-            localStorage.removeItem('cloudbakeUser');
             localStorage.removeItem('cloudbakes_cart');
             localStorage.removeItem('cloudbakes_cart_user');
             localStorage.removeItem('isLoggedIn');
@@ -166,11 +172,11 @@ function renderOrders(orders) {
             return `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #eee;gap:10px;">
                     <div style="display:flex;align-items:center;gap:10px;">
-                        <img src="${i.image || 'img/donut-1-svgrepo-com.svg'}" alt="${i.name}"
+                        <img src="${escapeDashHtml(i.image || 'img/donut-1-svgrepo-com.svg')}" alt="${escapeDashHtml(i.name)}"
                              style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid #eee;"
                              onerror="this.src='img/donut-1-svgrepo-com.svg'">
                         <div>
-                            <span style="font-weight:600;font-size:13.5px;color:#2c3e50;">${i.name}</span>
+                            <span style="font-weight:600;font-size:13.5px;color:#2c3e50;">${escapeDashHtml(i.name)}</span>
                             ${variantTag ? `<span style="font-size:11px;color:#ff85a2;font-weight:600;margin-left:6px;">${variantTag}</span>` : ''}
                             <div style="font-size:12px;color:#777;">Qty: ${i.qty} × NPR ${Number(i.price).toFixed(0)}</div>
                         </div>
@@ -211,22 +217,27 @@ function renderOrders(orders) {
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
                             <div style="background:white;border:1px solid #e8ecef;border-radius:8px;padding:12px 14px;font-size:12.5px;color:#555;">
                                 <strong style="color:#2c3e50;display:block;margin-bottom:6px;"><i class="fas fa-map-marker-alt" style="color:#ff85a2;"></i> Delivery Details:</strong>
-                                ${addr.name ? `<strong>Name:</strong> ${addr.name}<br>` : ''}
-                                ${addr.phone ? `<strong>Phone:</strong> ${addr.phone}<br>` : ''}
-                                <strong>Address:</strong> ${addressStr || 'Provided at checkout'}
+                                ${addr.name ? `<strong>Name:</strong> ${escapeDashHtml(addr.name)}<br>` : ''}
+                                ${addr.phone ? `<strong>Phone:</strong> ${escapeDashHtml(addr.phone)}<br>` : ''}
+                                <strong>Address:</strong> ${escapeDashHtml(addressStr || 'Provided at checkout')}
                             </div>
                             <div style="background:white;border:1px solid #e8ecef;border-radius:8px;padding:12px 14px;font-size:12.5px;color:#555;">
                                 <strong style="color:#2c3e50;display:block;margin-bottom:6px;"><i class="fas fa-info-circle" style="color:#ff85a2;"></i> Payment & Summary:</strong>
-                                <strong>Method:</strong> ${order.paymentMethod || 'COD'}<br>
-                                ${order.promoCode ? `<strong>Promo:</strong> <span style="color:#2ecc71;">${order.promoCode} (${order.discount || 0}% off)</span><br>` : ''}
+                                <strong>Method:</strong> ${escapeDashHtml(order.paymentMethod || 'COD')}<br>
+                                ${order.promoCode ? `<strong>Promo:</strong> <span style="color:#2ecc71;">${escapeDashHtml(order.promoCode)} (${order.discount || 0}% off)</span><br>` : ''}
                                 <strong>Total:</strong> <span style="font-weight:700;color:#2c3e50;font-size:14px;">NPR ${Number(order.totalPrice).toFixed(0)}</span>
                             </div>
                         </div>
 
-                        <!-- Cancel action if Processing -->
-                        <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:10px;border-top:1px solid #eee;">
+                        <!-- Actions if Processing -->
+                        <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px solid #eee;">
                             ${isProcessing ? `
-                                <span style="font-size:12px;color:#888;">Order can be cancelled while in Processing status.</span>
+                                <span style="font-size:12px;color:#888;margin-right:auto;">Order can be cancelled while in Processing status.</span>
+                                ${order.paymentMethod === 'Khalti' && !order.isPaid ? `
+                                <button onclick="retryDashboardKhalti('${order._id}', this)"
+                                        style="background:#5C2D91;color:#fff;border:none;padding:7px 16px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;">
+                                    <i class="fas fa-wallet"></i> Retry Khalti Payment
+                                </button>` : ''}
                                 <button class="btn-cancel-dash" onclick="cancelDashboardOrder('${order._id}', '#${shortId}')"
                                         style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;padding:7px 16px;border-radius:6px;font-weight:700;font-size:12.5px;cursor:pointer;">
                                     <i class="fas fa-times-circle"></i> Cancel Order
@@ -255,6 +266,46 @@ window.toggleDashboardOrder = function(orderId) {
         if (arrow) {
             arrow.style.transform = isHidden ? 'rotate(90deg)' : 'rotate(0deg)';
         }
+    }
+};
+
+window.retryDashboardKhalti = async function(orderId, btnEl) {
+    const token = localStorage.getItem('cloudbakes_token');
+    if (!token) return;
+    const orig = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting...';
+    }
+    try {
+        const res = await fetch('/api/khalti/initiate', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                orderId,
+                orderName: 'CloudBake Order',
+                returnUrl: `${window.location.origin}/payment-verify.html`,
+                websiteUrl: window.location.origin
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.payment_url) {
+            sessionStorage.setItem('khalti_order_id', orderId);
+            sessionStorage.setItem('khalti_pidx', data.pidx);
+            window.location.href = data.payment_url;
+            return;
+        }
+        alert(data.message || 'Could not initiate Khalti payment.');
+    } catch (err) {
+        console.error('Retry Khalti error:', err);
+        alert('Network error connecting to Khalti.');
+    }
+    if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = orig;
     }
 };
 
@@ -388,7 +439,8 @@ function renderLoyalty({ tier, points, nextTier, pointsNeeded }) {
 }
 
 function renderLoyaltyFromSpend(orders) {
-    const totalSpent = orders.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0);
+    const validOrders = (orders || []).filter(o => o.status !== 'Cancelled');
+    const totalSpent = validOrders.reduce((sum, o) => sum + (Number(o.totalPrice) || 0), 0);
 
     let tier, points, pointsNeeded, nextTier;
 

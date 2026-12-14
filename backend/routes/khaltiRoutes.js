@@ -20,6 +20,23 @@ function getKhaltiConfig() {
     };
 }
 
+function handleKhaltiFetchError(res, error, gatewayUrl, fallbackMessage) {
+    const code = error?.cause?.code || error?.code;
+    if (code === 'UND_ERR_CONNECT_TIMEOUT' || error?.name === 'AbortError') {
+        return res.status(504).json({
+            success: false,
+            message: `Khalti gateway (${gatewayUrl}) timed out and is currently unreachable. Please try again shortly or choose Cash on Delivery.`
+        });
+    }
+    if (code === 'ECONNREFUSED' || code === 'ENOTFOUND' || error?.message === 'fetch failed') {
+        return res.status(502).json({
+            success: false,
+            message: `Could not reach Khalti gateway (${gatewayUrl}). Please try again shortly or choose Cash on Delivery.`
+        });
+    }
+    return res.status(500).json({ success: false, message: fallbackMessage });
+}
+
 // Initiate Khalti e-Payment and store pidx on the order
 router.post('/initiate', protect, async (req, res) => {
     const { orderId, orderName, returnUrl, websiteUrl } = req.body;
@@ -102,7 +119,7 @@ router.post('/initiate', protect, async (req, res) => {
         });
     } catch (error) {
         console.error('Khalti initiation error:', error);
-        return res.status(500).json({ success: false, message: 'Server error initiating Khalti payment' });
+        return handleKhaltiFetchError(res, error, getKhaltiConfig().gatewayUrl, 'Server error initiating Khalti payment');
     }
 });
 
@@ -236,7 +253,7 @@ router.post('/verify', async (req, res) => {
         });
     } catch (error) {
         console.error('Khalti verification error:', error);
-        return res.status(500).json({ success: false, message: 'Server error verifying payment' });
+        return handleKhaltiFetchError(res, error, getKhaltiConfig().gatewayUrl, 'Server error verifying payment');
     }
 });
 

@@ -142,6 +142,7 @@
             padding: 32px 36px;
             overflow-y: auto;
             background: var(--bg);
+            min-width: 0;
         }
         .main-content h2 {
             font-size: 20px;
@@ -452,6 +453,20 @@
         .main-content::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
 
         /* Responsive Layout */
+        #users .card {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 1180px) {
+            #menu .grid-2,
+            #promos .grid-2,
+            #messages .grid-2,
+            #customOrders .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media (max-width: 900px) {
             body {
                 flex-direction: column;
@@ -465,11 +480,12 @@
                 flex-direction: row;
                 flex-wrap: wrap;
                 align-items: center;
-                padding: 8px 12px;
-                gap: 4px;
+                padding: 10px 12px;
+                gap: 6px;
             }
             .sidebar-logo {
-                padding: 8px 12px;
+                order: 1;
+                padding: 6px 8px;
                 margin-bottom: 0;
                 border-bottom: none;
                 margin-right: auto;
@@ -477,7 +493,9 @@
             .sidebar-section-label { display: none; }
             .sidebar-admin-info { display: none; }
             .sidebar-footer {
+                order: 2;
                 margin-top: 0;
+                margin-left: auto;
                 border-top: none;
                 padding: 0;
                 display: flex;
@@ -486,10 +504,17 @@
             }
             .sidebar button {
                 width: auto;
-                padding: 8px 12px;
+                padding: 8px 10px;
                 border-left: none;
                 border-bottom: 2px solid transparent;
                 border-radius: var(--radius-sm);
+                font-size: 12.5px;
+                white-space: nowrap;
+            }
+            .sidebar > button.tab-btn {
+                order: 3;
+                flex: 1 1 auto;
+                justify-content: center;
             }
             .sidebar button.active {
                 border-left-color: transparent;
@@ -502,6 +527,51 @@
             .grid-2,
             #business-overview {
                 grid-template-columns: 1fr !important;
+            }
+            #ordersList .card > div:first-child,
+            #ordersList .card > div:last-child {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            [id^="admin-details-"] > div[style*="grid-template-columns"] {
+                grid-template-columns: 1fr !important;
+            }
+            [id^="msgCard-"] div[style*="display:flex"] {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            [id^="msgCard-"] a {
+                word-break: break-all;
+            }
+            [id^="custom-card-"] div[style*="grid-template-columns"] {
+                grid-template-columns: 1fr !important;
+            }
+            [id^="custom-card-"] div[style*="display:flex"] {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .sidebar > button.tab-btn {
+                flex: 1 1 calc(50% - 6px);
+                font-size: 12px;
+            }
+            .sidebar-footer button {
+                font-size: 12px;
+                padding: 6px 8px;
+            }
+            .main-content {
+                padding: 16px 12px;
+            }
+            .card {
+                padding: 16px 14px;
+            }
+            [id^="edit-"] > div[style*="display:flex"] {
+                flex-wrap: wrap;
+            }
+            .login-card {
+                padding: 26px 20px;
             }
         }
     </style>

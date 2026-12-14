@@ -477,8 +477,32 @@
 
         @media (max-width: 600px) {
             .parties-grid { grid-template-columns: 1fr; gap: 14px; }
-            .receipt-amount-display { font-size: 30px; }
-            .receipt-header, .receipt-body { padding: 22px 18px; }
+            .receipt-amount-display { font-size: 28px; }
+            .receipt-header, .receipt-body { padding: 20px 16px; }
+            .meta-grid { grid-template-columns: 1fr; padding: 14px; gap: 12px; }
+            .receipt-table {
+                display: block;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .receipt-table th, .receipt-table td {
+                padding: 9px 8px;
+                font-size: 12.5px;
+                white-space: nowrap;
+            }
+            .receipt-summary { max-width: 100%; }
+            .recommendations-section { padding: 24px 16px; }
+            .rec-grid {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+                gap: 14px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 18px 12px; }
+            .status-card { padding: 28px 18px; }
+            .receipt-actions { flex-direction: column; }
+            .receipt-actions .btn { width: 100%; }
         }
     </style>
 </head>

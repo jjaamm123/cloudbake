@@ -15,10 +15,11 @@
 #loading-overlay:not(.fade-out) {
     background: #FFB7C5; 
     backdrop-filter: blur(10px); 
+}
+
 #loading-overlay.fade-out {
   opacity: 0;
   visibility: hidden;
-}
 }
 
 .loading-content {
@@ -27,6 +28,7 @@
   flex-direction: column;
   align-items: center;
   gap: 25px;
+  padding: 0 20px;
 }
 
 .donut-loader {
@@ -171,4 +173,20 @@ body.content-loaded {
 body:has(#loading-overlay:not(.fade-out)) {
   overflow: hidden;
   height: 100vh;
+}
+
+@media (max-width: 480px) {
+  .donut-loader {
+    width: 112px;
+    height: 112px;
+  }
+
+  .donut-svg {
+    width: 96px;
+    height: 96px;
+  }
+
+  .loading-text {
+    font-size: 1.1rem;
+  }
 }

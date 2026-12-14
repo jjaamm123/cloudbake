@@ -88,7 +88,8 @@ function setCurrentYear() {
 function initNavbar() {
     const hamburger = document.getElementById('hamburger');
     const navMenu   = document.querySelector('.nav-menu');
-    if (hamburger && navMenu) {
+    if (hamburger && navMenu && !hamburger.dataset.authNavBound) {
+        hamburger.dataset.authNavBound = 'true';
         hamburger.addEventListener('click', () => {
             navMenu.classList.toggle('active');
             hamburger.classList.toggle('active');

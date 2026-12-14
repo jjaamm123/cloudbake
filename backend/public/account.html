@@ -18,7 +18,7 @@
         .account-wrapper { display: flex; gap: 30px; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
         
         /* Sidebar */
-        .account-sidebar { width: 280px; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); height: fit-content; }
+        .account-sidebar { width: 280px; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); height: fit-content; min-width: 0; }
         .user-brief { text-align: center; padding-bottom: 20px; border-bottom: 1px solid #eee; margin-bottom: 20px; }
         .user-avatar { width: 80px; height: 80px; background: #ff8c42; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 15px; }
         .user-brief h3 { margin: 0 0 5px; color: #2c3e50; }
@@ -32,7 +32,7 @@
         .tab-btn.active i { color: white; }
 
         /* Main Content Area */
-        .account-content { flex: 1; }
+        .account-content { flex: 1; min-width: 0; }
         .tab-content { display: none; animation: fadeIn 0.3s ease; }
         .tab-content.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -116,9 +116,47 @@
         input:checked + .slider:before { transform: translateX(22px); }
 
         /* Toast */
-        #toast { position: fixed; bottom: 30px; right: 30px; background: #2ecc71; color: white; padding: 15px 25px; border-radius: 8px; font-weight: 600; opacity: 0; transform: translateY(20px); transition: 0.3s; z-index: 1000; pointer-events: none; }
+        #toast { position: fixed; bottom: 30px; right: 30px; background: #2ecc71; color: white; padding: 15px 25px; border-radius: 8px; font-weight: 600; opacity: 0; transform: translateY(20px); transition: 0.3s; z-index: 1000; pointer-events: none; max-width: calc(100vw - 32px); }
         #toast.error { background: #e74c3c; }
         #toast.warning { background: #f39c12; }
+
+        /* Responsive Account Layout */
+        @media (max-width: 900px) {
+            .account-page { padding: 92px 0 40px; }
+            .account-wrapper { flex-direction: column; gap: 20px; padding: 0 16px; }
+            .account-sidebar { width: 100%; padding: 18px; }
+            .account-content { width: 100%; }
+            .tab-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+            .tab-btn { flex: 1 1 auto; width: auto; justify-content: center; margin-bottom: 0; padding: 10px 12px; font-size: 14px; white-space: nowrap; }
+            .tab-btn i { width: auto; }
+        }
+
+        @media (max-width: 640px) {
+            .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
+            .stat-card { padding: 14px 8px; }
+            .stat-card h4 { font-size: 19px; }
+            .stat-card p { font-size: 11px; letter-spacing: 0.5px; }
+            .content-card { padding: 20px 16px; }
+            #password-form > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; gap: 0 !important; }
+            .order-details-body > div[style*="grid-template-columns"],
+            .order-card > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+            .order-card .order-header { flex-wrap: wrap; gap: 10px; padding: 14px 16px !important; }
+            .order-card .order-header > div:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+            #orders-tab .content-card > div:first-child { flex-wrap: wrap; gap: 6px; }
+        }
+
+        @media (max-width: 480px) {
+            .account-page { padding: 82px 0 32px; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .order-details-body { padding: 14px !important; }
+            .order-items-table > div { flex-wrap: wrap; }
+            .order-tracker { padding: 12px 4px 16px !important; }
+            .order-tracker span { font-size: 9.5px !important; line-height: 1.2; display: inline-block; }
+            .retry-khalti-btn, .cancel-order-btn { width: 100%; justify-content: center; }
+            #settings-tab .card-body[style*="justify-content: space-between"] { flex-direction: column; align-items: stretch !important; gap: 10px; }
+            #settings-tab .card-body button { width: 100%; }
+            #toast { left: 16px; right: 16px; bottom: 16px; text-align: center; }
+        }
     </style>
 </head>
 <body>

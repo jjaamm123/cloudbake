@@ -866,63 +866,80 @@
 }
 
 @media (max-width: 1200px) {
+    .register-portal {
+        padding: 90px 16px 32px !important;
+    }
+
     .register-container {
         grid-template-columns: 1fr;
-        max-width: 800px;
+        max-width: 720px;
+        min-height: auto;
+        border-radius: 22px;
     }
-    
+
+    .register-form-section {
+        order: -1;
+        padding: 2.5rem 2rem;
+    }
+
     .register-benefits {
-        padding: 3rem 2rem;
+        padding: 2.5rem 2rem;
     }
-    
+
     .benefits-content h1 {
-        font-size: 2.8rem;
+        font-size: 2.6rem;
     }
 }
 
 @media (max-width: 768px) {
     .register-portal {
-        padding: 1rem;
+        padding: 84px 12px 24px !important;
     }
-    
+
     .register-form-section {
-        padding: 2rem 1.5rem;
+        padding: 2rem 1.25rem;
     }
-    
+
     .form-row {
         grid-template-columns: 1fr;
         gap: 1rem;
+        margin-bottom: 0;
     }
-    
+
     .benefits-grid {
-        gap: 1.5rem;
+        gap: 1.25rem;
+        margin: 1.75rem 0 0;
     }
-    
+
     .benefit-card {
         padding: 1.5rem;
     }
-    
+
     .stats-grid {
         grid-template-columns: repeat(3, 1fr);
         gap: 1rem;
     }
-    
+
     .form-tabs {
         flex-direction: column;
     }
-    
+
     .plan-options {
         grid-template-columns: 1fr;
     }
-    
+
     .social-register {
         flex-direction: column;
     }
-    
+
     .modal-actions {
         flex-direction: column;
     }
-    
+
+    .btn-primary, .btn-secondary {
+        width: 100%;
+    }
+
     .login-btn-mobile {
         display: flex;
         align-items: center;
@@ -931,41 +948,75 @@
 }
 
 @media (max-width: 576px) {
-    .register-benefits {
-        padding: 2rem 1.5rem;
+    .register-container {
+        border-radius: 18px;
     }
-    
+
+    .register-benefits {
+        padding: 1.75rem 1.25rem;
+    }
+
+    .form-header {
+        margin-bottom: 1.75rem;
+    }
+
+    .form-header h2 {
+        font-size: 1.75rem;
+    }
+
     .benefits-content h1 {
-        font-size: 2.3rem;
+        font-size: 2.1rem;
         flex-direction: column;
         text-align: center;
         gap: 0.5rem;
     }
-    
+
     .benefits-content h1 i {
-        font-size: 2.5rem;
+        font-size: 2.1rem;
+        padding: 0.8rem;
     }
-    
+
+    .benefits-subtitle {
+        text-align: center;
+        font-size: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
     .benefit-icon {
         width: 50px;
         height: 50px;
-        font-size: 1.5rem;
+        font-size: 1.4rem;
+        margin-bottom: 1rem;
     }
-    
+
     .stats-grid {
         grid-template-columns: 1fr;
     }
-    
+
     .modal-content {
-        padding: 2rem 1.5rem;
+        padding: 1.75rem 1.25rem;
+        max-height: 90vh;
+        overflow-y: auto;
     }
-    
+
     .success-icon {
-        font-size: 4rem;
+        font-size: 3.5rem;
     }
-    
+
     .modal-success h2 {
-        font-size: 1.8rem;
+        font-size: 1.65rem;
+    }
+
+    .welcome-gift {
+        flex-direction: column;
+        text-align: center;
+        gap: 0.85rem;
+        padding: 1.2rem;
+    }
+
+    .gift-content h3,
+    .gift-content p {
+        text-align: center;
     }
 }
 

@@ -21,22 +21,13 @@
 
 .option-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
     gap: 1.5rem;
     margin-bottom: 2rem;
 }
 
-/* Navbar */
-.navbar .nav-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem 2rem;
-    background: var(--dark-bg);
-}
-
 .custom-header {
-    margin-top: 100px;
+    margin-top: 0;
 }
 
 /* Progress steps */
@@ -118,7 +109,7 @@
 
 /* Custom Maker Page */
 .custom-maker-page {
-    padding: 2rem 0;
+    padding: 105px 0 40px;
     background: var(--light-bg);
     min-height: calc(100vh - 80px);
 }
@@ -161,6 +152,7 @@
     border-radius: 15px;
     padding: 2rem;
     box-shadow: var(--shadow);
+    min-width: 0;
 }
 
 .option-section {
@@ -495,7 +487,8 @@
     box-shadow: var(--shadow);
     height: fit-content;
     position: sticky;
-    top: 2rem;
+    top: 88px;
+    min-width: 0;
 }
 
 .summary-header {
@@ -869,7 +862,7 @@
 
 .event-details-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
     gap: 1.2rem;
     margin-bottom: 2rem;
 }
@@ -953,6 +946,7 @@
 @media (max-width: 1024px) {
     .custom-maker-content {
         grid-template-columns: 1fr;
+        gap: 1.5rem;
     }
     .custom-summary {
         position: static;
@@ -960,24 +954,54 @@
 }
 
 @media (max-width: 768px) {
-    .navbar .nav-container {
-        flex-direction: column;
-        gap: 1rem;
-        padding: 1rem;
+    .custom-maker-page {
+        padding: 88px 0 32px;
     }
 
-    .custom-progress {
-        order: 2;
-        width: 100%;
-        justify-content: center;
+    .custom-header {
+        margin-bottom: 1.75rem;
     }
 
-    .custom-actions {
-        order: 3;
+    .custom-header h1 {
+        font-size: 1.9rem;
     }
 
-    .option-grid {
-        grid-template-columns: 1fr;
+    .custom-header .subtitle {
+        font-size: 0.98rem;
+    }
+
+    .custom-options {
+        padding: 1.25rem;
+    }
+
+    .option-section h2 {
+        font-size: 1.4rem;
+        flex-wrap: wrap;
+    }
+
+    .custom-progress-bar {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+        padding: 0.85rem 0.5rem;
+        margin-bottom: 1.5rem;
+        align-items: start;
+    }
+
+    .custom-progress-bar .progress-line {
+        display: none;
+    }
+
+    .custom-progress-bar .step-number {
+        width: 32px;
+        height: 32px;
+        font-size: 0.85rem;
+    }
+
+    .custom-progress-bar .step-label {
+        font-size: 0.7rem;
+        text-align: center;
+        line-height: 1.2;
     }
 
     .size-buttons,
@@ -985,8 +1009,14 @@
         flex-direction: column;
     }
 
+    .size-btn,
+    .layer-btn {
+        min-width: 0;
+        width: 100%;
+    }
+
     .tier-buttons {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .event-details-grid {
@@ -995,7 +1025,9 @@
 
     .step-navigation {
         flex-direction: column;
-        gap: 1rem;
+        gap: 0.75rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
     }
 
     .step-navigation button {
@@ -1003,22 +1035,87 @@
         justify-content: center;
     }
 
-    .custom-progress-bar {
-        gap: 0.3rem;
-    }
-
-    .custom-progress-bar .progress-line {
-        width: 20px;
-    }
-
     .modal-actions {
         flex-direction: column;
+    }
+
+    .modal-actions .btn {
+        width: 100%;
+        justify-content: center;
     }
 }
 
 @media (max-width: 480px) {
+    .custom-header h1 {
+        font-size: 1.6rem;
+    }
+
+    .custom-options {
+        padding: 1rem;
+        border-radius: 12px;
+    }
+
+    .custom-summary {
+        padding: 1.25rem;
+        border-radius: 12px;
+    }
+
+    .summary-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .option-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .option-card {
+        height: 250px;
+    }
+
+    .option-content {
+        padding: 1rem;
+    }
+
+    .option-content h3 {
+        font-size: 1.15rem;
+    }
+
     .tier-buttons {
         grid-template-columns: 1fr 1fr;
+    }
+
+    .tier-btn {
+        padding: 0.9rem 0.6rem;
+    }
+
+    .upload-area {
+        padding: 1.75rem 1rem;
+    }
+
+    .upload-area i {
+        font-size: 2.2rem;
+    }
+
+    .preview-container img {
+        max-width: 100%;
+    }
+
+    .breakdown-item {
+        gap: 10px;
+    }
+
+    .modal-content {
+        padding: 1.5rem;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    #customer-details-modal > div {
+        padding: 20px !important;
+        max-height: 90vh;
+        overflow-y: auto;
     }
 }
 

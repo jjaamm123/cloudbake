@@ -27,72 +27,404 @@ const getAllProducts = async (req, res) => {
     }
 };
 
-async function regexFallback(query) {
-    const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    return Product.find({
-        isAvailable: { $ne: false },
-        $or: [
-            { name: regex },
-            { description: regex },
-            { category: regex },
-        ],
-    });
+const FALLBACK_STOP_WORDS = new Set([
+    'a', 'an', 'the', 'to', 'for', 'of', 'with', 'and', 'or', 'in', 'on',
+    'is', 'are', 'some', 'something', 'anything', 'item', 'items', 'treat',
+    'treats', 'dessert', 'desserts', 'snack', 'snacks', 'sweet', 'sweets',
+    'bakery', 'tasty', 'yummy', 'delicious', 'food', 'buy', 'get', 'want',
+    'need', 'looking', 'good', 'best', 'nice', 'me', 'under', 'below', 'less',
+    'than', 'above', 'over', 'more', 'max', 'rs', 'npr', 'price', 'budget',
+    'cheap', 'affordable', 'nut', 'free', 'without', 'no',
+]);
+
+const FALLBACK_INTENT_HINTS = {
+    gift: ['box', 'assorted', 'macaron', 'cake', 'special'],
+    gifts: ['box', 'assorted', 'macaron', 'cake', 'special'],
+    present: ['box', 'assorted', 'macaron', 'cake', 'special'],
+    birthday: ['cake', 'sponge', 'velvet', 'fudge', 'special'],
+    party: ['cake', 'donuts', 'macaron', 'brownie'],
+    celebration: ['cake', 'macaron', 'special'],
+    morning: ['croissant', 'muffin', 'danish', 'bread', 'loaf'],
+    breakfast: ['croissant', 'muffin', 'danish', 'bread', 'loaf'],
+    fruity: ['berry', 'berries', 'blueberry', 'lemon', 'tart'],
+    fruit: ['berry', 'berries', 'blueberry', 'lemon', 'tart'],
+};
+
+const ALLERGEN_NUT_REGEX = /\b(walnut|walnuts|almond|almonds|pistachio|pistachios|peanut|peanuts|hazelnut|hazelnuts|pecan|pecans|cashew|cashews|nut|nuts)\b/i;
+
+function expandKeywordVariants(token) {
+    const variants = [token];
+    if (token.length > 4 && token.endsWith('ies')) {
+        variants.push(`${token.slice(0, -3)}y`);
+    } else if (token.length > 3 && token.endsWith('s')) {
+        variants.push(token.slice(0, -1));
+    }
+    return variants;
+}
+
+function levenshteinBounded(a, b, maxDist) {
+    if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+        const curr = [i];
+        let rowMin = curr[0];
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+            curr.push(val);
+            if (val < rowMin) rowMin = val;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        prev = curr;
+    }
+    return prev[b.length];
+}
+
+function matchesFuzzyWord(keyword, words) {
+    if (keyword.length < 4) return false;
+    const maxDist = keyword.length >= 7 ? 2 : 1;
+    return words.some((w) => w.length >= 4 && levenshteinBounded(keyword, w, maxDist) <= maxDist);
+}
+
+function getAvailablePrices(product) {
+    const prices = [];
+    if (product.sellAsPiece && (product.pieceStock || 0) > 0 && product.piecePrice > 0) {
+        prices.push(product.piecePrice);
+    }
+    if (product.sellAsWhole && (product.wholeStock || 0) > 0 && product.wholePrice > 0) {
+        prices.push(product.wholePrice);
+    }
+    if (prices.length === 0 && product.price > 0) {
+        prices.push(product.price);
+    }
+    return prices;
+}
+
+const STRICT_DIETARY_PATTERNS = [
+    /\bvegan\b/i,
+    /\bgluten[- ]?free\b/i,
+    /\bdairy[- ]?free\b/i,
+    /\begg[- ]?(?:free|less)\b/i,
+    /\bketo\b/i,
+];
+
+function parseFallbackConstraints(normalized) {
+    let maxPrice = null;
+    let minPrice = null;
+
+    const underMatch = normalized.match(/\b(?:under|below|less than|max|up to)\s*(?:rs\.?|npr)?\s*(\d+)\b/i);
+    if (underMatch) maxPrice = Number(underMatch[1]);
+
+    const overMatch = normalized.match(/\b(?:above|over|more than|min|at least)\s*(?:rs\.?|npr)?\s*(\d+)\b/i);
+    if (overMatch) minPrice = Number(overMatch[1]);
+
+    if (maxPrice === null && /\b(cheap|budget|affordable)\b/i.test(normalized)) {
+        maxPrice = 250;
+    }
+
+    const excludeNuts = /\b(?:nut[- ]?free|no nuts?|without nuts?)\b/i.test(normalized);
+    const excludeSugar = /\b(?:sugar[- ]?free|no sugar|without sugar)\b/i.test(normalized);
+    const strictDietary = STRICT_DIETARY_PATTERNS.filter((re) => re.test(normalized));
+    const wantsPiece = /\b(?:piece|slice|single)\b/i.test(normalized);
+    const wantsWhole = /\b(?:whole)\b/i.test(normalized);
+
+    return { maxPrice, minPrice, excludeNuts, excludeSugar, strictDietary, wantsPiece, wantsWhole };
 }
 
 /**
- * Calls the Gemini API with a strict JSON-only system prompt.
- * Returns an array of MongoDB _id strings ranked by relevance.
- * Rejects after AI_TIMEOUT_MS to trigger the fallback.
+ * Tokenized, fuzzy, price- and constraint-aware fallback when Gemini is unavailable.
  */
-const AI_TIMEOUT_MS = 7000; // 7 seconds
+async function regexFallback(query, preloadedProducts = null) {
+    const normalized = String(query || '').trim().toLowerCase();
+    if (!normalized) return [];
 
-async function queryGeminiForIds(userQuery, catalog) {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const products = preloadedProducts || (await Product.find({ isAvailable: { $ne: false } }).lean());
+    const constraints = parseFallbackConstraints(normalized);
+    const hasPriceConstraint = constraints.maxPrice !== null || constraints.minPrice !== null;
+
+    const rawTokens = normalized.match(/[a-z0-9]+/g) || [];
+    const keywords = rawTokens.filter(
+        (t) => !FALLBACK_STOP_WORDS.has(t) && !/^\d+$/.test(t) && !(constraints.excludeSugar && t === 'sugar')
+    );
+
+    const hintTerms = new Set();
+    for (const kw of keywords) {
+        for (const hint of FALLBACK_INTENT_HINTS[kw] || []) {
+            hintTerms.add(hint);
+        }
+    }
+
+    const phraseRegex = new RegExp(escapeRegex(normalized), 'i');
+
+    const scored = products
+        .map((product) => {
+            const name = String(product.name || '').toLowerCase();
+            const category = String(product.category || '').toLowerCase();
+            const description = String(product.description || '').toLowerCase();
+            const combinedText = `${name} ${category} ${description}`;
+
+            if (constraints.excludeNuts && ALLERGEN_NUT_REGEX.test(combinedText)) {
+                return { product, score: 0 };
+            }
+            if (constraints.excludeSugar && /\b(?:sugar|glazed|glaze)\b/i.test(combinedText)) {
+                return { product, score: 0 };
+            }
+            if (constraints.strictDietary.some((re) => !re.test(combinedText))) {
+                return { product, score: 0 };
+            }
+
+            const availPrices = getAvailablePrices(product);
+            if (constraints.maxPrice !== null && !availPrices.some((p) => p <= constraints.maxPrice)) {
+                return { product, score: 0 };
+            }
+            if (constraints.minPrice !== null && !availPrices.some((p) => p >= constraints.minPrice)) {
+                return { product, score: 0 };
+            }
+
+            let score = (hasPriceConstraint && keywords.length === 0 && hintTerms.size === 0) ? 2 : 0;
+
+            if (phraseRegex.test(name)) score += 20;
+            if (phraseRegex.test(category)) score += 15;
+            if (phraseRegex.test(description)) score += 10;
+
+            const nameWords = name.match(/[a-z0-9]+/g) || [];
+            const descWords = description.match(/[a-z0-9]+/g) || [];
+
+            for (const kw of keywords) {
+                const variants = expandKeywordVariants(kw);
+                if (variants.some((v) => name.includes(v))) score += 6;
+                else if (matchesFuzzyWord(kw, nameWords)) score += 4;
+
+                if (variants.some((v) => category.includes(v))) score += 4;
+
+                if (variants.some((v) => description.includes(v))) score += 3;
+                else if (matchesFuzzyWord(kw, descWords)) score += 2;
+            }
+
+            for (const hint of hintTerms) {
+                if (hint === 'special' && product.isSpecial) {
+                    score += 2;
+                    continue;
+                }
+                if (name.includes(hint) || category.includes(hint)) score += 2;
+                else if (description.includes(hint)) score += 1;
+            }
+
+            if (constraints.wantsPiece && product.sellAsPiece) score += 4;
+            if (constraints.wantsWhole && product.sellAsWhole) score += 4;
+            if (score > 0 && isProductInStock(product)) score += 1;
+
+            return { product, score };
+        })
+        .filter((entry) => entry.score > 0);
+
+    scored.sort((a, b) => b.score - a.score || (b.product.isSpecial ? 1 : 0) - (a.product.isSpecial ? 1 : 0));
+    return scored.map((entry) => entry.product);
+}
+
+const AI_TOTAL_BUDGET_MS = 8200;
+const AI_ATTEMPT_TIMEOUT_MS = 5500;
+const AI_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const AI_CACHE_MAX_ENTRIES = 120;
+const aiSearchCache = new Map();
+
+const AI_SYSTEM_INSTRUCTION = `You are a smart semantic product-search engine for CloudBake bakery (prices in NPR / Rs).
+You will receive a JSON catalog of bakery products and a customer's query.
+Return a JSON object with a single key "matches": an array ordered from most to least relevant:
+{ "matches": [ { "id": "<_id>", "reason": "<2-5 word match reason>" } ] }
+Rules:
+- Output ONLY raw JSON matching that schema. No markdown, no extra text.
+- Only include _id values present in CATALOG.
+- Honor price limits (check price, piecePrice, and wholePrice; e.g. "under 200" includes items where an available option is <= 200).
+- Honor portion intent ("slice"/"piece" -> piecePrice items; "whole cake" -> wholePrice items).
+- Respect dietary/allergen constraints strictly (e.g. for "nut-free", exclude walnut/almond/pistachio items; for "vegan" or "sugar-free", only match if explicitly supported, else return {"matches": []}).
+- Tolerate typos and phonetic misspellings (e.g. "choclate", "crosant", "macaroon").
+- Prefer inStock: true items over out-of-stock items.
+- Keep each "reason" concise (2-5 words, e.g. "Assorted gift box", "Rich dark chocolate", "Under Rs 200").
+- If no products are relevant, return {"matches": []}.`;
+
+const AI_MODEL_ATTEMPTS = [
+    {
+        model: 'gemini-2.5-flash',
+        generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            thinkingConfig: { thinkingBudget: 0 },
+        },
+    },
+    {
+        model: 'gemini-3.5-flash-lite',
+        generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+        },
+    },
+    {
+        model: 'gemini-2.5-flash',
+        generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            thinkingConfig: { thinkingBudget: 0 },
+        },
+    },
+];
+
+function buildAiCatalogEntry(product) {
+    const entry = {
+        _id: product._id.toString(),
+        name: product.name,
+        category: product.category,
+        description: product.description,
+        price: product.price,
+        inStock: isProductInStock(product),
+    };
+    if (product.sellAsPiece) entry.piecePrice = product.piecePrice;
+    if (product.sellAsWhole) entry.wholePrice = product.wholePrice;
+    if (product.isSpecial) entry.special = true;
+    if ((product.numReviews || 0) > 0) {
+        entry.rating = product.rating;
+        entry.reviews = product.numReviews;
+    }
+    return entry;
+}
+
+function getCatalogSignature(catalog) {
+    return catalog
+        .map((p) => `${p._id}:${p.price}:${p.piecePrice || ''}:${p.wholePrice || ''}:${p.inStock ? 1 : 0}`)
+        .join('|');
+}
+
+function getCachedAiMatches(cacheKey) {
+    const entry = aiSearchCache.get(cacheKey);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+        aiSearchCache.delete(cacheKey);
+        return null;
+    }
+    // Refresh insertion order for LRU eviction
+    aiSearchCache.delete(cacheKey);
+    aiSearchCache.set(cacheKey, entry);
+    return entry.matches;
+}
+
+function setCachedAiMatches(cacheKey, matches) {
+    if (aiSearchCache.size >= AI_CACHE_MAX_ENTRIES) {
+        const oldestKey = aiSearchCache.keys().next().value;
+        aiSearchCache.delete(oldestKey);
+    }
+    aiSearchCache.set(cacheKey, {
+        matches,
+        expiresAt: Date.now() + AI_CACHE_TTL_MS,
+    });
+}
+
+function parseGeminiMatches(text, validIds) {
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    } catch {
+        // Strip markdown code fences if present
+        const objMatch = text.match(/\{[\s\S]*\}/);
+        const arrMatch = text.match(/\[[\s\S]*\]/);
+        const raw = objMatch ? objMatch[0] : (arrMatch ? arrMatch[0] : null);
+        if (!raw) throw new Error('Gemini returned unparseable response');
+        parsed = JSON.parse(raw);
+    }
+
+    const items = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.matches) ? parsed.matches : null);
+
+    if (!items) throw new Error('Gemini response did not contain a matches array');
+
+    const seen = new Set();
+    const matches = [];
+    for (const item of items) {
+        const id = typeof item === 'string' ? item : item?.id;
+        if (typeof id === 'string' && validIds.has(id) && !seen.has(id)) {
+            seen.add(id);
+            const reason = typeof item === 'object' && item?.reason
+                ? String(item.reason).trim().slice(0, 60)
+                : '';
+            matches.push({ id, reason });
+        }
+    }
+    return matches;
+}
+
+function isRetryableAiError(error) {
+    const status = Number(error?.status);
+    if (status === 400 || status === 401 || status === 403) return false;
+    const msg = String(error?.message || '');
+    if (/API[_ ]key/i.test(msg)) return false;
+    return true;
+}
+
+async function runSingleGeminiAttempt(genAI, attemptCfg, prompt, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const model = genAI.getGenerativeModel(
+            {
+                model: attemptCfg.model,
+                generationConfig: attemptCfg.generationConfig,
+                systemInstruction: AI_SYSTEM_INSTRUCTION,
+            },
+            { signal: controller.signal }
+        );
+        const result = await model.generateContent(prompt);
+        return result.response.text().trim();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Calls the Gemini API with a structured JSON schema, retrying transient
+ * 503/timeout failures across fallback models within AI_TOTAL_BUDGET_MS.
+ */
+async function queryGeminiMatches(userQuery, catalog) {
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (!apiKey || apiKey === 'your_key_here') {
         throw new Error('GEMINI_API_KEY not configured - falling back to regex search.');
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-        model: 'gemini-2.5-flash',
-        generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1, // Low temperature for deterministic ranking
-        },
-        systemInstruction: `You are a smart product-search engine for a bakery called CloudBake.
-You will receive a JSON catalog of bakery products and a user's search query.
-Your ONLY job is to return a JSON array of _id strings representing the most semantically relevant products, ordered from most to least relevant.
-Rules:
-- Output ONLY a raw JSON array of _id strings. No explanation, no markdown, no extra text.
-- If no products are relevant, return an empty array [].
-- Consider the semantic intent behind the query (e.g. "birthday" → cakes, "morning" → breads/pastries).
-- Partial matches, synonyms, and related categories are acceptable.`,
-    });
-
-    const prompt = `CATALOG:\n${JSON.stringify(catalog)}\n\nUSER QUERY: "${userQuery}"\n\nReturn the JSON array of matching _id strings now:`;
-
-    const aiPromise = model.generateContent(prompt);
-    const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Gemini API timeout')), AI_TIMEOUT_MS)
-    );
-
-    const result = await Promise.race([aiPromise, timeoutPromise]);
-    const text = result.response.text().trim();
-
-    // Parse and validate the response
-    let ids;
-    try {
-        ids = JSON.parse(text);
-    } catch {
-        // Strip markdown code fences if present
-        const match = text.match(/\[[\s\S]*\]/);
-        if (!match) throw new Error('Gemini returned unparseable response');
-        ids = JSON.parse(match[0]);
+    const normalizedKey = `${getCatalogSignature(catalog)}::${userQuery.toLowerCase().replace(/\s+/g, ' ').trim()}`;
+    const cached = getCachedAiMatches(normalizedKey);
+    if (cached) {
+        return { matches: cached, cacheHit: true };
     }
 
-    if (!Array.isArray(ids)) throw new Error('Gemini response was not an array');
-    // Ensure all entries are strings (the model occasionally returns objects)
-    return ids.filter((id) => typeof id === 'string');
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const prompt = `CATALOG:\n${JSON.stringify(catalog)}\n\nUSER QUERY: "${userQuery}"\n\nReturn the JSON matches object now:`;
+    const validIds = new Set(catalog.map((p) => p._id));
+    const deadline = Date.now() + AI_TOTAL_BUDGET_MS;
+
+    let lastError;
+    for (let i = 0; i < AI_MODEL_ATTEMPTS.length; i++) {
+        const attemptCfg = AI_MODEL_ATTEMPTS[i];
+        const remainingMs = deadline - Date.now();
+        if (remainingMs < 1200) break;
+
+        const timeoutMs = Math.min(AI_ATTEMPT_TIMEOUT_MS, remainingMs);
+        try {
+            const text = await runSingleGeminiAttempt(genAI, attemptCfg, prompt, timeoutMs);
+            const matches = parseGeminiMatches(text, validIds);
+            setCachedAiMatches(normalizedKey, matches);
+            return { matches, cacheHit: false };
+        } catch (error) {
+            lastError = error;
+            if (!isRetryableAiError(error)) {
+                throw error;
+            }
+            console.warn(`Gemini search attempt (${attemptCfg.model}) failed: ${error.message}`);
+            if (i < AI_MODEL_ATTEMPTS.length - 1 && deadline - Date.now() > 1600) {
+                await new Promise((r) => setTimeout(r, 150));
+            }
+        }
+    }
+
+    throw lastError || new Error('Gemini API request failed');
 }
 
 const searchProducts = async (req, res) => {
@@ -105,54 +437,50 @@ const searchProducts = async (req, res) => {
 
     const query = (req.query.q || '').trim();
 
-    if (!query) {
-        try {
-            const products = await Product.find({ isAvailable: { $ne: false } });
-            return res.json({ products, mode: 'all' });
-        } catch (err) {
-            return res.status(500).json({ message: 'Server Error' });
-        }
-    }
-
     let allProducts;
     try {
-        allProducts = await Product.find(
-            { isAvailable: { $ne: false } },
-            { _id: 1, name: 1, category: 1, description: 1 }
-        ).lean();
+        allProducts = await Product.find({ isAvailable: { $ne: false } }).lean();
     } catch (err) {
         console.error('searchProducts DB fetch error:', err);
         return res.status(500).json({ message: 'Server Error' });
+    }
+
+    if (!query) {
+        return res.json({ products: allProducts, mode: 'all' });
+    }
+
+    if (allProducts.length === 0) {
+        return res.json({ products: [], mode: 'ai' });
     }
 
     let mode = 'ai';
     let resultProducts = [];
 
     try {
-        const catalog = allProducts.map((p) => ({
-            _id: p._id.toString(),
-            name: p.name,
-            category: p.category,
-            description: p.description,
-        }));
+        const catalog = allProducts.map(buildAiCatalogEntry);
+        const { matches } = await queryGeminiMatches(query, catalog);
 
-        const rankedIds = await queryGeminiForIds(query, catalog);
-
-        if (rankedIds.length === 0) {
+        if (matches.length === 0) {
+            res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
             return res.json({ products: [], mode: 'ai' });
         }
 
-        const fullProducts = await Product.find({ _id: { $in: rankedIds } }).lean();
-        const productMap = new Map(fullProducts.map((p) => [p._id.toString(), p]));
-        resultProducts = rankedIds
-            .map((id) => productMap.get(id))
+        const productMap = new Map(allProducts.map((p) => [p._id.toString(), p]));
+        resultProducts = matches
+            .map(({ id, reason }) => {
+                const product = productMap.get(id);
+                if (!product) return null;
+                return reason ? { ...product, aiReason: reason } : product;
+            })
             .filter(Boolean);
 
+        res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     } catch (aiError) {
         console.warn(`AI search failed ("${query}"), using regex fallback. Reason: ${aiError.message}`);
         mode = 'fallback';
+        res.set('Cache-Control', 'no-store');
         try {
-            resultProducts = await regexFallback(query);
+            resultProducts = await regexFallback(query, allProducts);
         } catch (fallbackError) {
             console.error('searchProducts fallback error:', fallbackError);
             return res.status(500).json({ message: 'Server Error' });

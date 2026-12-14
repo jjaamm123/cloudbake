@@ -106,7 +106,15 @@
             
             <div class="search-bar">
                 <i class="fas fa-search"></i>
-                <input type="text" id="menu-search" placeholder="Search for your favorite treat...">
+                <input type="text" id="menu-search" placeholder="Ask AI: e.g. 'something to gift', 'under Rs 200', 'nut-free cake'...">
+                <button type="button" id="search-clear-icon" class="search-clear-icon" aria-label="Clear search" title="Clear search">&times;</button>
+            </div>
+            <div class="ai-suggestions" id="ai-search-suggestions" aria-label="Suggested AI searches">
+                <button type="button" class="ai-suggestion-chip" data-query="something to gift">🎁 Gift ideas</button>
+                <button type="button" class="ai-suggestion-chip" data-query="birthday celebration cake">🎂 Birthday cakes</button>
+                <button type="button" class="ai-suggestion-chip" data-query="sweet treat under Rs 200">💸 Under Rs 200</button>
+                <button type="button" class="ai-suggestion-chip" data-query="morning breakfast pastry">🥐 Morning pastries</button>
+                <button type="button" class="ai-suggestion-chip" data-query="rich chocolate dessert">🍫 Rich chocolate</button>
             </div>
         </div>
     </section>

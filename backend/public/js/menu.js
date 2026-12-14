@@ -1,18 +1,38 @@
 document.addEventListener('DOMContentLoaded', async () => {
     const filterBtns = document.querySelectorAll('.filter-btn');
     const searchInput = document.getElementById('menu-search');
+    const searchClearIcon = document.getElementById('search-clear-icon');
+    const suggestionChips = document.querySelectorAll('.ai-suggestion-chip');
     const grid = document.getElementById('menu-items-grid');
     const aiBadge = document.getElementById('ai-search-badge');
+
+    function syncClearIcon() {
+        if (!searchClearIcon || !searchInput) return;
+        searchClearIcon.classList.toggle('visible', searchInput.value.trim().length > 0);
+    }
     let allProducts = [];
     let aiSearchActive = false; // Track whether AI results are currently displayed
+    let activeSearchController = null;
+    let activeSearchSeq = 0;
 
-    // Debounce helper
+    function escapeMenuHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Debounce helper with cancel support
     function debounce(fn, delay) {
         let timer;
-        return (...args) => {
+        const debounced = (...args) => {
             clearTimeout(timer);
             timer = setTimeout(() => fn(...args), delay);
         };
+        debounced.cancel = () => clearTimeout(timer);
+        return debounced;
     }
 
     // Toast helper (delegates to global if present)
@@ -124,7 +144,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (freshJSON !== cached) {
                 allProducts = freshProducts;
                 localStorage.setItem(MENU_CACHE_KEY, freshJSON);
-                renderProducts(allProducts);
+                if (!aiSearchActive && !(searchInput && searchInput.value.trim())) {
+                    renderProducts(allProducts);
+                }
             }
         } catch (error) {
             console.error('Failed to load menu:', error);
@@ -141,11 +163,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         grid.innerHTML = '';
 
         if (products.length === 0) {
+            const hasActiveQuery = Boolean(searchInput && searchInput.value.trim());
             grid.innerHTML = `
                 <div class="no-results">
                     <i class="fas fa-search"></i>
                     <p>No items found matching your criteria.</p>
+                    ${hasActiveQuery ? '<button type="button" class="no-results__reset" id="no-results-reset-btn">Browse all items</button>' : ''}
                 </div>`;
+            document.getElementById('no-results-reset-btn')?.addEventListener('click', clearSearch);
             return;
         }
 
@@ -241,6 +266,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </div>
                 <div class="item-content">
                     <h3>${item.name}</h3>
+                    ${item.aiReason ? `<div class="ai-match-reason">✨ ${escapeMenuHtml(item.aiReason)}</div>` : ''}
                     <p>${item.description}</p>
                     <div class="item-rating-row" data-id="${item._id}" style="display:flex;align-items:center;gap:6px;margin:8px 0 10px;cursor:pointer;" title="Click to view reviews or rate">
                         <div class="stars" style="color:${hasRatings ? '#ffb703' : '#d1d5db'};font-size:13px;">
@@ -336,18 +362,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // AI Search
 
+    function abortInFlightSearch() {
+        activeSearchSeq += 1;
+        if (activeSearchController) {
+            activeSearchController.abort();
+            activeSearchController = null;
+        }
+    }
+
     async function performAISearch(query) {
+        abortInFlightSearch();
+        const requestSeq = activeSearchSeq;
+        const controller = new AbortController();
+        activeSearchController = controller;
+
         showAILoadingState();
         resetCategoryFilter();
         aiSearchActive = true;
 
         try {
-            const res = await fetch(`/api/products/search?q=${encodeURIComponent(query)}`);
+            const res = await fetch(`/api/products/search?q=${encodeURIComponent(query)}`, {
+                signal: controller.signal,
+            });
             if (!res.ok) throw new Error(`Server responded ${res.status}`);
 
             const data = await res.json();
-            const { products, mode } = data;
+            if (requestSeq !== activeSearchSeq) return;
 
+            const { products, mode } = data;
             renderProducts(products);
 
             // Update the AI badge with results summary
@@ -360,7 +402,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <div class="ai-badge">
                         ${modeLabel}
                         <span class="ai-badge__count">${products.length} result${products.length !== 1 ? 's' : ''} for</span>
-                        <span class="ai-badge__query">"${query}"</span>
+                        <span class="ai-badge__query">"${escapeMenuHtml(query)}"</span>
                         <button class="ai-badge__clear" id="ai-clear-btn" title="Clear search">✕ Clear</button>
                     </div>
                 `;
@@ -373,33 +415,60 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (searchInput) searchInput.closest('.search-bar').classList.add('ai-active');
 
         } catch (err) {
+            if (err.name === 'AbortError' || requestSeq !== activeSearchSeq) return;
             console.error('AI search request failed:', err);
             showToast('Search unavailable — showing all items', 'warning');
             aiSearchActive = false;
             clearAIState();
             renderProducts(allProducts);
+        } finally {
+            if (activeSearchController === controller) {
+                activeSearchController = null;
+            }
         }
     }
 
     // Clear search
 
     function clearSearch() {
+        debouncedAISearch.cancel();
+        abortInFlightSearch();
         if (searchInput) searchInput.value = '';
+        syncClearIcon();
         aiSearchActive = false;
         clearAIState();
         resetCategoryFilter();
         renderProducts(allProducts);
     }
 
+    if (searchClearIcon) {
+        searchClearIcon.addEventListener('click', clearSearch);
+    }
+
+    suggestionChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const q = (chip.getAttribute('data-query') || '').trim();
+            if (!q || !searchInput) return;
+            searchInput.value = q;
+            syncClearIcon();
+            debouncedAISearch.cancel();
+            performAISearch(q);
+        });
+    });
+
     // Category filter (client-side)
 
     filterBtns.forEach(btn => {
         btn.addEventListener('click', () => {
+            debouncedAISearch.cancel();
+            abortInFlightSearch();
+
             // If AI search is active, clear it when user clicks a category
             if (aiSearchActive) {
                 aiSearchActive = false;
                 clearAIState();
                 if (searchInput) searchInput.value = '';
+                syncClearIcon();
             }
 
             filterBtns.forEach(b => b.classList.remove('active'));
@@ -415,7 +484,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const debouncedAISearch = debounce(async (query) => {
         if (query.length < 2) {
-            // Short query — revert to client-side filter (no AI call)
+            abortInFlightSearch();
             aiSearchActive = false;
             clearAIState();
             const activeBtn = document.querySelector('.filter-btn.active');
@@ -429,9 +498,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
             const query = e.target.value.trim();
+            syncClearIcon();
 
             if (!query) {
-                // Cleared input — immediately show all products
+                // Cleared input — cancel pending AI call and immediately show all products
+                debouncedAISearch.cancel();
+                abortInFlightSearch();
                 aiSearchActive = false;
                 clearAIState();
                 resetCategoryFilter();
@@ -440,6 +512,25 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
 
             debouncedAISearch(query);
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const query = searchInput.value.trim();
+            debouncedAISearch.cancel();
+            if (!query) {
+                clearSearch();
+            } else if (query.length < 2) {
+                abortInFlightSearch();
+                aiSearchActive = false;
+                clearAIState();
+                const activeBtn = document.querySelector('.filter-btn.active');
+                const filterValue = activeBtn ? activeBtn.getAttribute('data-filter') : 'all';
+                filterAndSearchItems(filterValue, query);
+            } else {
+                performAISearch(query);
+            }
         });
     }
 

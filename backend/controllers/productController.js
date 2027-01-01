@@ -236,7 +236,7 @@ Rules:
 - Output ONLY raw JSON matching that schema. No markdown, no extra text.
 - Only include _id values present in CATALOG.
 - Honor price limits (check price, piecePrice, and wholePrice; e.g. "under 200" includes items where an available option is <= 200).
-- Honor portion intent ("slice"/"piece" -> piecePrice items; "whole cake" -> wholePrice items).
+- Honor portion intent ("slice"/"piece" -> piecePrice items; "whole cake" or weight queries like "1000g"/"1kg" -> wholePrice / wholeWeightGrams items).
 - Respect dietary/allergen constraints strictly (e.g. for "nut-free", exclude walnut/almond/pistachio items; for "vegan" or "sugar-free", only match if explicitly supported, else return {"matches": []}).
 - Tolerate typos and phonetic misspellings (e.g. "choclate", "crosant", "macaroon").
 - Prefer inStock: true items over out-of-stock items.
@@ -279,7 +279,10 @@ function buildAiCatalogEntry(product) {
         inStock: isProductInStock(product),
     };
     if (product.sellAsPiece) entry.piecePrice = product.piecePrice;
-    if (product.sellAsWhole) entry.wholePrice = product.wholePrice;
+    if (product.sellAsWhole) {
+        entry.wholePrice = product.wholePrice;
+        if (Number(product.wholeWeight) > 0) entry.wholeWeightGrams = Number(product.wholeWeight);
+    }
     if (product.isSpecial) entry.special = true;
     if ((product.numReviews || 0) > 0) {
         entry.rating = product.rating;
@@ -290,7 +293,7 @@ function buildAiCatalogEntry(product) {
 
 function getCatalogSignature(catalog) {
     return catalog
-        .map((p) => `${p._id}:${p.price}:${p.piecePrice || ''}:${p.wholePrice || ''}:${p.inStock ? 1 : 0}`)
+        .map((p) => `${p._id}:${p.price}:${p.piecePrice || ''}:${p.wholePrice || ''}:${p.wholeWeightGrams || ''}:${p.inStock ? 1 : 0}`)
         .join('|');
 }
 

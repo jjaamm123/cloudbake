@@ -245,6 +245,8 @@ async function loadCloudFavorites() {
             const hasPiece = product.sellAsPiece && product.pieceStock > 0;
             const hasWhole = product.sellAsWhole && product.wholeStock > 0;
             const hasOptions = hasPiece || hasWhole;
+            const wholeWeight = Number(product.wholeWeight) > 0 ? Number(product.wholeWeight) : 0;
+            const wholeWeightLabel = wholeWeight > 0 ? ` (${wholeWeight}g)` : '';
 
             let defaultVariant, defaultPrice, defaultStock;
             if (hasPiece && hasWhole) {
@@ -277,10 +279,15 @@ async function loadCloudFavorites() {
 
             const variantSelectHtml = (hasPiece && hasWhole) ? `
                 <select class="variant-select" data-id="${product._id}"
+                        data-whole-weight="${wholeWeight}"
                         style="width:100%;height:36px;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     <option value="piece">🍰 Piece — Rs ${product.piecePrice}</option>
-                    <option value="whole">🎂 Whole Cake — Rs ${product.wholePrice}</option>
+                    <option value="whole">🎂 Whole Cake${wholeWeightLabel} — Rs ${product.wholePrice}</option>
                 </select>` : '';
+
+            const wholeOptionBadgeHtml = (!hasPiece && hasWhole)
+                ? `<span class="whole-option-badge">🎂 Whole Cake${wholeWeightLabel}</span>`
+                : '';
 
             const priceHtml = (hasPiece && hasWhole)
                 ? `<span class="price item-price-display" data-id="${product._id}">Rs ${product.piecePrice}</span>`
@@ -307,7 +314,7 @@ async function loadCloudFavorites() {
                 <div class="item-content">
                     <h3>${product.name}</h3>
                     <p>${product.description}</p>
-                    ${variantSelectHtml ? `<div class="item-option-slot">${variantSelectHtml}</div>` : '<div class="item-option-slot"></div>'}
+                    ${(variantSelectHtml || wholeOptionBadgeHtml) ? `<div class="item-option-slot">${variantSelectHtml || wholeOptionBadgeHtml}</div>` : '<div class="item-option-slot"></div>'}
                     <div class="item-footer">
                         ${priceHtml}
                         <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
@@ -318,6 +325,7 @@ async function loadCloudFavorites() {
                                 data-image="${product.image}" 
                                 data-variant="${defaultVariant}" 
                                 data-price="${defaultPrice}" 
+                                data-whole-weight="${wholeWeight}"
                                 ${btnDisabled}>
                                 ${btnText}
                             </button>
@@ -365,7 +373,8 @@ async function loadCloudFavorites() {
                         image: product.image,
                         price: `Rs ${price}`,
                         quantity: qty,
-                        variant: variant
+                        variant: variant,
+                        weight: variant === 'whole' ? wholeWeight : 0
                     });
                 } else {
                     // Fallback to older cart notification logic if cartSystem isn't ready
@@ -511,6 +520,8 @@ async function loadJustForYouRecommendations() {
             const hasPiece = product.sellAsPiece && product.pieceStock > 0;
             const hasWhole = product.sellAsWhole && product.wholeStock > 0;
             const hasOptions = hasPiece || hasWhole;
+            const wholeWeight = Number(product.wholeWeight) > 0 ? Number(product.wholeWeight) : 0;
+            const wholeWeightLabel = wholeWeight > 0 ? ` (${wholeWeight}g)` : '';
 
             const defaultVariant = product.defaultVariant !== undefined
                 ? product.defaultVariant
@@ -522,6 +533,9 @@ async function loadJustForYouRecommendations() {
 
             const isOutOfStock = defaultStock === 0 && !hasOptions;
             const cardOpacity  = isOutOfStock ? '0.6' : '1';
+            const wholeWeightBadge = (defaultVariant === 'whole')
+                ? `<div class="item-option-slot"><span class="whole-option-badge">🎂 Whole Cake${wholeWeightLabel}</span></div>`
+                : '';
 
             const card = document.createElement('div');
             card.className = 'item-card';
@@ -554,6 +568,7 @@ async function loadJustForYouRecommendations() {
                     <h3>${product.name}</h3>
                     <p>${product.description}</p>
                     ${ratingHtml}
+                    ${wholeWeightBadge}
                     <div class="item-footer">
                         <span class="price">Rs ${defaultPrice}</span>
                         <button class="add-btn jfy-add-btn"
@@ -581,7 +596,8 @@ async function loadJustForYouRecommendations() {
                             image: imgSrc,
                             price: `Rs ${defaultPrice}`,
                             quantity: 1,
-                            variant: defaultVariant
+                            variant: defaultVariant,
+                            weight: defaultVariant === 'whole' ? wholeWeight : 0
                         });
                     }
 

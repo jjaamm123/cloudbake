@@ -27,6 +27,7 @@ const productSchema = new mongoose.Schema({
     sellAsWhole:  { type: Boolean, default: false },
     wholePrice:   { type: Number,  default: 0 },
     wholeStock:   { type: Number,  default: 0 },
+    wholeWeight:  { type: Number,  default: 0, min: 0 },
 });
 
 module.exports = mongoose.models.Product || mongoose.model('Product', productSchema);

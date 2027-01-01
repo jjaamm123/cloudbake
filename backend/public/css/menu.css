@@ -324,6 +324,19 @@
         margin-bottom: 12px;
     }
 
+    .whole-option-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #fff3ec;
+        color: #c05621;
+        border: 1px solid #fbd38d;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
     .item-rating-row {
         flex-wrap: wrap;
     }

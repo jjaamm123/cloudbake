@@ -10,38 +10,58 @@ const { sendEnquiryReply, sendPromoBlast, sendCustomOrderEmail } = require('../u
 const { applyOrderStatusTransition } = require('../utils/orderHelpers');
 const connectDB = require('../config/db');
 
+function sanitizeProductPayload(rawBody, file) {
+    const data = { ...rawBody };
+    if (file) {
+        data.image = file.path;
+    }
+    if (Object.prototype.hasOwnProperty.call(data, 'wholeWeight')) {
+        const rawWeight = data.wholeWeight;
+        if (rawWeight === '' || rawWeight === null || rawWeight === undefined) {
+            data.wholeWeight = 0;
+        } else {
+            const parsedWeight = Number(rawWeight);
+            if (!Number.isFinite(parsedWeight) || parsedWeight < 0) {
+                const err = new Error('Whole cake weight must be a non-negative number (in grams).');
+                err.statusCode = 400;
+                throw err;
+            }
+            data.wholeWeight = parsedWeight;
+        }
+    }
+    return data;
+}
+
 const addMenuItem = async (req, res) => {
     try {
         await connectDB();
-        const productData = { ...req.body };
-        if (req.file) {
-            productData.image = req.file.path;
-        }
+        const productData = sanitizeProductPayload(req.body, req.file);
         const newProduct = new Product(productData);
         const savedProduct = await newProduct.save();
         res.status(201).json({ success: true, data: savedProduct });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        const status = error.statusCode || (error.name === 'ValidationError' || error.name === 'CastError' ? 400 : 500);
+        res.status(status).json({ success: false, message: error.message });
     }
 };
 
 const updateMenuItem = async (req, res) => {
     try {
         await connectDB();
-        const updateData = { ...req.body };
-
-        if (req.file) {
-            updateData.image = req.file.path;
-        }
+        const updateData = sanitizeProductPayload(req.body, req.file);
 
         const updatedProduct = await Product.findByIdAndUpdate(
             req.params.id, 
             updateData, 
-            { new: true } 
+            { new: true, runValidators: true } 
         );
+        if (!updatedProduct) {
+            return res.status(404).json({ success: false, message: 'Menu item not found' });
+        }
         res.status(200).json({ success: true, data: updatedProduct });
     } catch (error) {
-        res.status(500).json({ success: false, message: error.message });
+        const status = error.statusCode || (error.name === 'ValidationError' || error.name === 'CastError' ? 400 : 500);
+        res.status(status).json({ success: false, message: error.message });
     }
 };
 

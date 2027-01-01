@@ -173,6 +173,7 @@ class ShoppingCart {
 
         if (existingItem) {
             existingItem.quantity += newItem.quantity;
+            if (newItem.weight !== undefined) existingItem.weight = newItem.weight;
         } else {
             this.cart.push({ ...newItem, variant: newItem.variant || '' });
         }
@@ -310,11 +311,13 @@ class ShoppingCart {
                 .map(p => {
                     const variant = p.defaultVariant || (p.sellAsPiece && p.pieceStock > 0 ? 'piece' : p.sellAsWhole && p.wholeStock > 0 ? 'whole' : '');
                     const priceNum = p.defaultPrice ?? (variant === 'piece' ? p.piecePrice : variant === 'whole' ? p.wholePrice : p.price) ?? 0;
+                    const weightNum = variant === 'whole' && Number(p.wholeWeight) > 0 ? Number(p.wholeWeight) : 0;
                     return {
                         id:       p._id,
                         name:     p.name,
                         price:    `Rs ${priceNum}`,
                         variant:  variant,
+                        weight:   weightNum,
                         image:    p.image || 'img/donut-1-svgrepo-com.svg',
                         tag:      p.affinityTag || (data.personalized ? 'For You' : 'Best Seller'),
                         category: p.category
@@ -379,6 +382,7 @@ class ShoppingCart {
                                 data-rec-name="${item.name}"
                                 data-rec-price="${item.price}"
                                 data-rec-variant="${item.variant || ''}"
+                                data-rec-weight="${item.weight || 0}"
                                 data-rec-image="${item.image}"
                                 title="Add to cart">
                             <i class="fas fa-plus"></i>
@@ -401,7 +405,8 @@ class ShoppingCart {
                     price:    b.dataset.recPrice,
                     image:    b.dataset.recImage,
                     quantity: 1,
-                    variant:  variant
+                    variant:  variant,
+                    weight:   variant === 'whole' ? (Number(b.dataset.recWeight) || 0) : 0
                 });
             });
         });
@@ -425,8 +430,9 @@ class ShoppingCart {
             cartItems.style.display  = 'block';
 
             this.cart.forEach(item => {
+                const wholeWeightText = Number(item.weight) > 0 ? ` (${Number(item.weight)}g)` : '';
                 const variantLabel = item.variant === 'piece' ? '🍰 Piece'
-                                   : item.variant === 'whole' ? '🎂 Whole Cake'
+                                   : item.variant === 'whole' ? `🎂 Whole Cake${wholeWeightText}`
                                    : '';
                 const itemElement = document.createElement('div');
                 itemElement.className = 'cart-item';

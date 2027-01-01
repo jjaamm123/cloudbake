@@ -178,6 +178,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const hasPiece = item.sellAsPiece && item.pieceStock > 0;
             const hasWhole = item.sellAsWhole && item.wholeStock > 0;
             const hasOptions = hasPiece || hasWhole;
+            const wholeWeight = Number(item.wholeWeight) > 0 ? Number(item.wholeWeight) : 0;
+            const wholeWeightLabel = wholeWeight > 0 ? ` (${wholeWeight}g)` : '';
 
             // Determine default variant, price, and stock
             let defaultVariant, defaultPrice, defaultStock;
@@ -223,10 +225,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 <select class="variant-select" data-id="${item._id}"
                         data-piece-price="${item.piecePrice}" data-piece-stock="${item.pieceStock}"
                         data-whole-price="${item.wholePrice}" data-whole-stock="${item.wholeStock}"
+                        data-whole-weight="${wholeWeight}"
                         style="width:100%;height:36px;padding:6px 8px;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;">
                     <option value="piece">🍰 Piece — Rs ${item.piecePrice}</option>
-                    <option value="whole">🎂 Whole Cake — Rs ${item.wholePrice}</option>
+                    <option value="whole">🎂 Whole Cake${wholeWeightLabel} — Rs ${item.wholePrice}</option>
                 </select>` : '';
+
+            const wholeOptionBadgeHtml = (!hasPiece && hasWhole)
+                ? `<span class="whole-option-badge">🎂 Whole Cake${wholeWeightLabel}</span>`
+                : '';
 
             // Price display
             const priceHtml = (hasPiece && hasWhole)
@@ -279,7 +286,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         </span>
                     </div>
                     <div class="item-option-slot">
-                        ${variantSelectHtml || stockBadge}
+                        ${variantSelectHtml || wholeOptionBadgeHtml || stockBadge}
                     </div>
                     <div class="item-footer">
                         ${priceHtml}
@@ -292,6 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 data-legacy-price="${item.price}"
                                 data-variant="${defaultVariant}"
                                 data-price="${defaultPrice}"
+                                data-whole-weight="${wholeWeight}"
                                 ${btnDisabled}>
                                 ${btnText}
                             </button>
@@ -352,6 +360,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     price:    `Rs ${price}`,
                     quantity: qty,
                     variant:  variant,
+                    weight:   variant === 'whole' ? wholeWeight : 0,
                 });
             });
 

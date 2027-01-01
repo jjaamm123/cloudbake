@@ -20,7 +20,8 @@ const sampleProducts = [
         pieceStock: 30,
         sellAsWhole: true,
         wholePrice: 850,
-        wholeStock: 10
+        wholeStock: 10,
+        wholeWeight: 900
     },
     {
         name: "Chocolate Fudge Cake",
@@ -38,7 +39,8 @@ const sampleProducts = [
         pieceStock: 25,
         sellAsWhole: true,
         wholePrice: 950,
-        wholeStock: 8
+        wholeStock: 8,
+        wholeWeight: 1000
     },
     {
         name: "Classic Red Velvet",
@@ -56,7 +58,8 @@ const sampleProducts = [
         pieceStock: 20,
         sellAsWhole: true,
         wholePrice: 990,
-        wholeStock: 6
+        wholeStock: 6,
+        wholeWeight: 1000
     },
     {
         name: "Carrot Walnut Cake",
@@ -74,7 +77,8 @@ const sampleProducts = [
         pieceStock: 18,
         sellAsWhole: true,
         wholePrice: 920,
-        wholeStock: 5
+        wholeStock: 5,
+        wholeWeight: 950
     },
     {
         name: "Butter Croissant",

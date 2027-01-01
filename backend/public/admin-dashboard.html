@@ -695,9 +695,10 @@
                                 <span>Sell as <strong>Whole Cake</strong></span>
                             </label>
                             <div id="wholeFields" style="display:none;margin-left:24px;">
-                                <div class="grid-2" style="gap:10px;">
-                                    <div><label>Whole Price (NPR)</label><input type="number" id="wholePrice" step="1" placeholder="0"></div>
-                                    <div><label>Whole Stock</label><input type="number" id="wholeStock" placeholder="0"></div>
+                                <div class="grid-2" style="grid-template-columns:repeat(auto-fit, minmax(110px, 1fr));gap:10px;align-items:end;">
+                                    <div><label>Whole Price (NPR)</label><input type="number" id="wholePrice" step="1" min="0" placeholder="0"></div>
+                                    <div><label>Whole Stock</label><input type="number" id="wholeStock" min="0" placeholder="0"></div>
+                                    <div><label>Whole Weight (g)</label><input type="number" id="wholeWeight" step="1" min="0" placeholder="e.g. 1000"></div>
                                 </div>
                             </div>
                         </div>
@@ -886,8 +887,8 @@
             setTimeout(() => div.remove(), 3000);
         }
 
-        async function fetchJSON(url) {
-            const res = await adminFetch(url);
+        async function fetchJSON(url, options = {}) {
+            const res = await adminFetch(url, options);
             const text = await res.text();
             let parsed;
             try {
@@ -946,12 +947,19 @@
             // Piece / Whole selling options
             const sellAsPiece = document.getElementById('sellAsPiece').checked;
             const sellAsWhole = document.getElementById('sellAsWhole').checked;
+            const rawWholeWeight = document.getElementById('wholeWeight').value;
+            const wholeWeightVal = rawWholeWeight === '' ? 0 : Number(rawWholeWeight);
+            if (sellAsWhole && (!Number.isFinite(wholeWeightVal) || wholeWeightVal < 0)) {
+                alert('Whole cake weight must be a non-negative number (in grams).');
+                return;
+            }
             formData.append('sellAsPiece', sellAsPiece);
             formData.append('piecePrice',  sellAsPiece ? (document.getElementById('piecePrice').value || 0) : 0);
             formData.append('pieceStock',  sellAsPiece ? (document.getElementById('pieceStock').value || 0) : 0);
             formData.append('sellAsWhole', sellAsWhole);
             formData.append('wholePrice',  sellAsWhole ? (document.getElementById('wholePrice').value || 0) : 0);
             formData.append('wholeStock',  sellAsWhole ? (document.getElementById('wholeStock').value || 0) : 0);
+            formData.append('wholeWeight', sellAsWhole ? wholeWeightVal : 0);
 
             const imageFile = document.getElementById('itemImage').files[0];
             if (imageFile) {
@@ -973,6 +981,7 @@
                     document.getElementById('editItemId').value = '';
                     document.getElementById('pieceFields').style.display = 'none';
                     document.getElementById('wholeFields').style.display = 'none';
+                    localStorage.removeItem('cloudbake_menu_v2');
                     loadMenu();
                     loadAnalytics();
                 } else {
@@ -986,7 +995,7 @@
 
         async function loadMenu() {
             try {
-                const items = await fetchJSON(PUBLIC_API_URL);
+                const items = await fetchJSON(PUBLIC_API_URL, { cache: 'no-store' });
                 const div = document.getElementById('menuList');
                 div.innerHTML = '';
                 if (!Array.isArray(items) || items.length === 0) {
@@ -994,6 +1003,8 @@
                     return;
                 }
                 items.forEach(item => {
+                    const wholeWeightVal = Number(item.wholeWeight) > 0 ? Number(item.wholeWeight) : 0;
+                    const wholeWeightSummary = wholeWeightVal > 0 ? ` · ${wholeWeightVal}g` : '';
                     div.innerHTML += `<div id="menu-item-${item._id}" style="border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;">
                             <strong>${escapeAdminHtml(item.name)}</strong>
@@ -1006,7 +1017,7 @@
                             <small>
                                 ${item.sellAsPiece ? `🍰 Piece: NPR ${item.piecePrice} (${item.pieceStock} left)` : ''}
                                 ${item.sellAsPiece && item.sellAsWhole ? ' · ' : ''}
-                                ${item.sellAsWhole ? `🎂 Whole: NPR ${item.wholePrice} (${item.wholeStock} left)` : ''}
+                                ${item.sellAsWhole ? `🎂 Whole: NPR ${item.wholePrice}${wholeWeightSummary} (${item.wholeStock} left)` : ''}
                                 ${!item.sellAsPiece && !item.sellAsWhole ? `Price: NPR ${item.price} · Stock: ${item.stock || 0}` : ''}
                             </small>
                         </div>
@@ -1025,12 +1036,13 @@
                                 <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="pieceStock-${item._id}" value="${item.pieceStock || 0}" style="padding:6px;"></div>
                             </div>
                             <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#666;">Whole Option</p>
-                            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
-                                <label style="font-size:12px;display:flex;gap:4px;align-items:center;">
+                            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px;">
+                                <label style="font-size:12px;display:flex;gap:4px;align-items:center;margin:0;padding-bottom:7px;">
                                     <input type="checkbox" id="sellAsWhole-${item._id}" ${item.sellAsWhole ? 'checked' : ''}> Enable
                                 </label>
-                                <div style="flex:1;"><label style="font-size:12px;">Price</label><input type="number" id="wholePrice-${item._id}" value="${item.wholePrice || 0}" style="padding:6px;"></div>
-                                <div style="flex:1;"><label style="font-size:12px;">Stock</label><input type="number" id="wholeStock-${item._id}" value="${item.wholeStock || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;min-width:85px;"><label style="font-size:12px;margin-top:0;">Price</label><input type="number" min="0" step="1" id="wholePrice-${item._id}" value="${item.wholePrice || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;min-width:75px;"><label style="font-size:12px;margin-top:0;">Stock</label><input type="number" min="0" step="1" id="wholeStock-${item._id}" value="${item.wholeStock || 0}" style="padding:6px;"></div>
+                                <div style="flex:1;min-width:95px;"><label style="font-size:12px;margin-top:0;">Weight (g)</label><input type="number" min="0" step="1" id="wholeWeight-${item._id}" value="${wholeWeightVal}" placeholder="e.g. 1000" style="padding:6px;"></div>
                             </div>
                             <div style="display:flex;gap:8px;align-items:center;">
                                 <div style="flex:1;"><label style="font-size:12px;">Image</label><input type="file" id="image-${item._id}" accept="image/*" style="padding:4px;font-size:11px;"></div>
@@ -1055,6 +1067,13 @@
         }
 
         async function saveItemEdit(id) {
+            const rawWholeWeight = document.getElementById(`wholeWeight-${id}`).value;
+            const wholeWeightVal = rawWholeWeight === '' ? 0 : Number(rawWholeWeight);
+            if (!Number.isFinite(wholeWeightVal) || wholeWeightVal < 0) {
+                showToast('Whole cake weight must be 0 or greater (in grams).', 'error');
+                return;
+            }
+
             const formData = new FormData();
             formData.append('price', Number(document.getElementById(`price-${id}`).value));
             formData.append('stock', Number(document.getElementById(`stock-${id}`).value));
@@ -1068,6 +1087,7 @@
             formData.append('sellAsWhole', sellAsWhole);
             formData.append('wholePrice',  Number(document.getElementById(`wholePrice-${id}`).value) || 0);
             formData.append('wholeStock',  Number(document.getElementById(`wholeStock-${id}`).value) || 0);
+            formData.append('wholeWeight', wholeWeightVal);
 
             const imageFile = document.getElementById(`image-${id}`).files[0];
             if (imageFile) {
@@ -1080,7 +1100,12 @@
                     body: formData
                 });
                 const data = await res.json();
-                if (data.success) { showToast('Item updated!', 'success'); loadMenu(); }
+                if (data.success) {
+                    localStorage.removeItem('cloudbake_menu_v2');
+                    showToast('Item updated!', 'success');
+                    loadMenu();
+                    loadAnalytics();
+                }
                 else showToast(data.message || 'Failed', 'error');
             } catch (e) { console.error(e); showToast('Update failed', 'error'); }
         }
@@ -1088,6 +1113,7 @@
         async function deleteMenuItem(id) {
             if (!confirm('Delete this item?')) return;
             await adminFetch(`${API_URL}/menu/${id}`, { method: 'DELETE' });
+            localStorage.removeItem('cloudbake_menu_v2');
             loadMenu();
         }
 

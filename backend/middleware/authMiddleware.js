@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
+const connectDB = require('../config/db');
 
 const protect = async (req, res, next) => {
     if (
@@ -9,6 +10,7 @@ const protect = async (req, res, next) => {
         try {
             const token = req.headers.authorization.split(' ')[1];
             const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
+            await connectDB();
             req.user = await User.findById(decoded.id).select('-password');
 
             if (!req.user) {
@@ -18,7 +20,10 @@ const protect = async (req, res, next) => {
             return next();
         } catch (error) {
             console.error(error);
-            return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+            if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+                return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+            }
+            return res.status(500).json({ success: false, message: 'Server error during authentication' });
         }
     }
 
